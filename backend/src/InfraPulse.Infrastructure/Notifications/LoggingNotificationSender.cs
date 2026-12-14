@@ -5,8 +5,9 @@ using Microsoft.Extensions.Logging;
 namespace InfraPulse.Infrastructure.Notifications;
 
 /// <summary>
-/// v1 has no outbound email (synthetic-data capstone). In Development the reset token is written to the log so
-/// the flow can be demonstrated; in other environments only the fact that a reset was requested is logged.
+/// Abhi outbound email provider configure nahi hai. Development mein reset token log mein likha jaata hai taaki flow
+/// test ho sake; baaki environments mein sirf itna log hota hai ki reset request aayi thi (token kabhi nahi).
+/// Production mein citizens ke self-service reset ke liye isse ek real email sender (SMTP ya provider) se badalna hoga.
 /// </summary>
 public sealed partial class LoggingNotificationSender(ILogger<LoggingNotificationSender> logger, IHostEnvironment env) : INotificationSender
 {

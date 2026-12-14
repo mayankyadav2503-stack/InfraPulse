@@ -20,7 +20,7 @@ describe('App shell', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     expect(links(fixture.nativeElement)).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain('synthetic data only');
+    expect(fixture.nativeElement.textContent).toContain('municipal infrastructure complaint management');
   });
 
   it('shows role-specific navigation; administrators get no complaint screens (BR-37)', async () => {

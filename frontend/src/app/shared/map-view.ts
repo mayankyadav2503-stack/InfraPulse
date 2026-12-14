@@ -26,7 +26,7 @@ export interface MapFocus {
 /** Zoom level used when focusing on a single ward. */
 export const WARD_ZOOM = 15;
 
-/** Default view: Lucknow (service area of the demo). */
+/** Default view: Lucknow (service area ka centre; server ki ServiceArea settings se match karta hai). */
 export const DEFAULT_CENTER: [number, number] = [26.8467, 80.9462]; // Lucknow
 
 /**
