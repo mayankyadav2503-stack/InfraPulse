@@ -1,11 +1,12 @@
 # InfraPulse
 
-Municipal complaint and issue management capstone. Citizens report civic issues with photos, municipal officers
+Municipal complaint and issue management system. Citizens report civic issues with photos, municipal officers
 verify, prioritise and assign them, field workers do the work and upload evidence, and officers review completion.
-A separate MVC/Razor **Operations Portal** serves officers and administrators.
+A separate MVC/Razor **Operations Portal** serves municipal staff.
 
-> **Synthetic data only.** This is a capstone/demo. Every account, complaint, ward and photo is fabricated. Do not
-> deploy v1 as a public or real municipal service (see [docs/aws-reference.md](docs/aws-reference.md)).
+> **Before a public launch,** read [docs/deployment.md](docs/deployment.md), and its "Known gaps" section in
+> particular: password-reset email is not wired to a provider yet, and a privacy notice is needed for citizens'
+> personal data.
 
 | Layer | Technology |
 |---|---|
@@ -25,45 +26,43 @@ A separate MVC/Razor **Operations Portal** serves officers and administrators.
 | Citizen | Register, report issues with photos, track own complaints, request reopening (≤14 days after resolution, max 2) | See other citizens' complaints or any worker identity |
 | Officer | Department queue, "My tickets" (tickets routed to them), call the citizen and log the call, verify/reject, priority, transfer department, assign/reassign, review work, reopen, decide reopen requests, department map and analytics, Operations Portal | Act outside their department (other complaints return 404) |
 | Field worker | Accept/decline assignments, start work, before/after photos, work log, submit for review (in the app and in the Portal's field-work section) | See citizen identity or unassigned complaints |
-| Administrator | Creates officer, field-worker and administrator accounts; monitors every account (status, sign-ins, sessions, workload counts, account activity; sign out everywhere, unlock, reset password); ticket dashboard (de-identified references only) and routing tickets to a handling officer, accounts and roles, master data, resolution policies, audit trail, de-identified analytics, fixture import | Any operational complaint access: no titles, descriptions, citizen details, photos or locations (BR-37) |
+| Administrator | Creates officer, field-worker and administrator accounts; monitors every account (status, sign-ins, sessions, workload counts, account activity; sign out everywhere, unlock, reset password); ticket dashboard (de-identified references only) and routing tickets to a handling officer, accounts and roles, master data, resolution policies, audit trail, de-identified analytics | Any operational complaint access: no titles, descriptions, citizen details, photos or locations (BR-37) |
 
-## Quick start (Docker only, nothing installed on the host)
+## Deployment (Docker Compose, one server)
 
-Requirements: Docker Desktop with about 3 GB of free memory. The stack is tuned for an 8 GB laptop.
+Requirements: a Linux server with Docker Engine and the Compose plugin, 4 GB RAM, and a domain name pointing at it
+(ports 80 and 443 open). The full guide is [docs/deployment.md](docs/deployment.md).
 
 ```bash
-cp .env.example .env          # then edit: set SQL_SA_PASSWORD, JWT_SIGNING_KEY (32+ chars), ADMIN_BOOTSTRAP_PASSWORD
+cp .env.example .env && chmod 600 .env   # set DOMAIN, ACME_EMAIL, SQL_SA_PASSWORD, JWT_SIGNING_KEY, ADMIN_EMAIL, ADMIN_BOOTSTRAP_PASSWORD
 docker compose up -d --build --wait
 ```
 
 | URL | What |
 |---|---|
-| http://localhost:8080 | Angular SPA (nginx, proxies `/api` to the API) |
-| http://localhost:8080/portal | Operations Portal for municipal staff (officers, field workers, administrators), same address, opened from the app menu without signing in again |
+| https://DOMAIN | Web app for every role (Caddy terminates HTTPS, nginx serves the app and proxies `/api`) |
+| https://DOMAIN/portal | Operations Portal for municipal staff, opened from the app menu without signing in again |
 
-The first run applies EF Core migrations, creates the four roles and default resolution policies, bootstraps the
-administrator, and loads the synthetic demo pack ([fixtures/demo-pack.json](fixtures/demo-pack.json)).
+The first start applies EF Core migrations and creates the four roles and the default resolution policies. It then
+creates the administrator from `ADMIN_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`, who must change that password at first
+sign-in, and loads the starter master data from [seed/master-data.json](seed/master-data.json): departments, wards
+and categories. There are no other users and no complaints. The administrator creates staff accounts, and citizens
+register themselves.
 
-**Demo accounts** (password = `DEMO_PASSWORD` from `.env`, default `Demo-Pass-2026`):
+To try the stack locally without a domain, add the HTTP override, which serves it on http://localhost:8080:
+`docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait`.
 
-| Role | Email |
-|---|---|
-| Citizen | `citizen1@infrapulse.example` … `citizen3@…` |
-| Officer | `officer.roads@`, `officer.water@`, `officer.sanit@`, `officer.light@infrapulse.example` |
-| Field worker | `worker.roads1@`, `worker.roads2@`, `worker.water1@`, `worker.sanit1@`, `worker.light1@infrapulse.example` |
-| Administrator | `ADMIN_EMAIL` with `ADMIN_BOOTSTRAP_PASSWORD`; you must change it at first sign-in |
-
-Stop the stack with `docker compose stop` (keeps data), or `docker compose down -v` to delete the data as well.
+Stop the stack with `docker compose stop` (keeps data). `docker compose down -v` deletes the database and photos.
 
 ## Project status
 
 | Part | Status | Verified by |
 |---|---|---|
-| Backend: Web API (.NET 10) | Complete | 61 unit tests, 26 integration tests, 94 API checks |
-| Backend: Operations Portal (MVC/Razor) | Complete | 53 portal checks (single sign-on, field work, profiles, account management) |
-| Database (SQL Server + EF Core) | Complete | Migrations apply on start-up; integration tests run against real SQL Server |
-| Frontend (Angular 22) | Complete | 38 Jasmine/Karma tests; browser walkthrough of every page for all 4 roles |
-| Docker / Docker Compose | Complete | All 4 containers healthy; smoke tests pass from clean volumes |
+| Backend: Web API (.NET 10) | Complete | 56 unit tests, 26 integration tests, 95 API checks on a fresh database |
+| Backend: Operations Portal (MVC/Razor) | Complete | 55 portal checks (single sign-on, field work, profiles, account management) |
+| Database (SQL Server + EF Core) | Complete | Migrations and the master-data seed apply on start-up; integration tests run against real SQL Server |
+| Frontend (Angular 22) | Complete | 38 Jasmine/Karma tests; production build |
+| Docker / Docker Compose | Production layout written (Caddy HTTPS, Express edition, log rotation) | Not yet run with Docker after these changes; see [docs/testing.md](docs/testing.md) |
 | CI (GitHub Actions) | Written, not yet run | Needs a GitHub repository |
 | Documentation | Complete | `docs/`, `TRACEABILITY.md` |
 | Sign-off, peer review, HCL concept matrix | Pending | Need people or documents from outside the codebase |
@@ -75,10 +74,10 @@ Clean layered design in `backend/`:
 | Project | What it contains |
 |---|---|
 | **InfraPulse.Domain** | Entities (`Complaint`, `Assignment`, `ComplaintPhoto`, `ComplaintHistory`, `ReopenRequest`, `WorkLog`, `ApplicationUser`, `Department`, `Ward`, `Category`, `ResolutionPolicy`, `AuditEvent`) and the complaint **state machine**. All lifecycle rules live here. |
-| **InfraPulse.Application** | Use-case services: `AuthService`, `ComplaintService` (citizen), `PhotoService`, `OfficerService`, `WorkerService`, `InsightsService` (map/analytics), `AdminService`, `LookupService`. Also DTOs, validation, the audit log and the synthetic fixture importer. |
-| **InfraPulse.Infrastructure** | EF Core `AppDbContext` and migrations, ASP.NET Core Identity, JWT token service, SkiaSharp image processing, local file storage, database initialiser (migrate + seed). |
+| **InfraPulse.Application** | Use-case services: `AuthService`, `ComplaintService` (citizen), `PhotoService`, `OfficerService`, `WorkerService`, `InsightsService` (map/analytics), `AdminService`, `LookupService`. Also DTOs, validation and the audit log. |
+| **InfraPulse.Infrastructure** | EF Core `AppDbContext` and migrations, ASP.NET Core Identity, JWT token service, SkiaSharp image processing, local file storage, database initialiser (migrations, roles, bootstrap admin, master-data seed). |
 | **InfraPulse.Api** | REST API: JWT authentication, rate limiting on auth endpoints, ProblemDetails errors, security headers, Serilog, `/health`, Swagger (Development only). |
-| **InfraPulse.Portal** | MVC/Razor Operations Portal for officers and administrators: complaint queue and actions, printable overdue/summary reports, audit viewer, fixture import. |
+| **InfraPulse.Portal** | MVC/Razor Operations Portal for officers and administrators: complaint queue and actions, printable overdue/summary reports, audit viewer. |
 
 **Main API endpoints**
 
@@ -90,14 +89,14 @@ Clean layered design in `backend/`:
 | Officer | `/api/officer/dashboard`, `/complaints` (filter, search, `mine`, paging), `calls`, `verify`, `reject`, `priority`, `department`, `assign`, `review`, `reopen`, `reopen-requests` |
 | Field worker | `/api/worker/assignments`, `accept`, `decline`, `start`, `logs`, `photos`, `submit` |
 | Map / analytics | `GET /api/map/complaints`, `GET /api/analytics/summary` (results depend on role) |
-| Admin | `/api/admin/users/{id}` (account monitoring), `users/{id}/sign-out-everywhere`, `users/{id}/unlock`, `/api/admin/tickets/dashboard`, `/api/admin/tickets`, `tickets/{id}/handling-officer`, `/api/admin/users`, `departments`, `wards`, `categories`, `resolution-policies`, `audit`, `fixtures/import` |
+| Admin | `/api/admin/users/{id}` (account monitoring), `users/{id}/sign-out-everywhere`, `users/{id}/unlock`, `/api/admin/tickets/dashboard`, `/api/admin/tickets`, `tickets/{id}/handling-officer`, `/api/admin/users`, `departments`, `wards`, `categories`, `resolution-policies`, `audit` |
 
 **Lucknow service area.** Maps centre on Lucknow (26.8467, 80.9462). Complaints must fall inside the service area
-(lat 26.70–27.05, lng 80.75–81.15), and the demo pack uses ten Lucknow localities as wards: Hazratganj, Aminabad,
-Gomti Nagar, Charbagh, Aliganj, Indira Nagar, Alambagh, Chowk, Mahanagar and Jankipuram. All complaints,
-people and phone numbers in the pack are fictitious (phones use the unallocated `+91 5xxxx xxxxx` range).
+(lat 26.70–27.05, lng 80.75–81.15). The starter seed uses ten Lucknow localities as wards: Hazratganj, Aminabad,
+Gomti Nagar, Charbagh, Aliganj, Indira Nagar, Alambagh, Chowk, Mahanagar and Jankipuram. Replace them with the
+official ward list before going live (see [docs/deployment.md](docs/deployment.md)).
 
-**One app for everyone.** There is a single address, http://localhost:8080. nginx serves the Angular app, the API
+**One app for everyone.** There is a single address. nginx serves the Angular app, the API
 (`/api`) and the MVC Operations Portal (`/portal`). Nobody chooses a role at sign-in: each account has exactly one role
 (citizens register themselves; staff accounts and roles are set by an administrator), and after sign-in the app opens
 that role's home page. Officers, field workers and administrators also get an **Operations Portal** menu item, which signs them in to
@@ -169,7 +168,7 @@ Notable features:
 - A SQL `SEQUENCE` generates complaint numbers (`IP-2026-000123`).
 - `rowversion` provides optimistic concurrency: if two officers act at once, one wins and the other gets a conflict message.
 - A filtered unique index allows only one pending reopen request per complaint.
-- On start-up the API applies migrations automatically, creates roles and policies, creates the first admin, and loads the synthetic demo data.
+- On start-up the API applies migrations automatically, creates roles and policies, creates the first admin, and loads the starter master data into an empty database.
 
 ## Frontend
 
@@ -214,34 +213,38 @@ scripts/node.sh npx ng test --watch=false
 INFRAPULSE_NODE_PORTS="-p 4200:4200" INFRAPULSE_DOCKER_NETWORK=infrapulse_dev API_PROXY_TARGET=http://infrapulse-api-dev:8080 \
   scripts/node.sh npx ng serve --host 0.0.0.0     # proxy target is read from API_PROXY_TARGET
 
-# Acceptance scripts (against a running stack)
-python scripts/smoke_test.py http://localhost:8080          # 94 API checks
-python scripts/portal_smoke_test.py http://localhost:8080/portal   # 53 portal checks (first run on fresh volumes)
+# Acceptance scripts (against a running test or staging stack, never a live one)
+python scripts/smoke_test.py http://localhost:8080                 # 95 API checks
+python scripts/portal_smoke_test.py http://localhost:8080/portal   # 55 portal checks
 ```
 
-Set `ADMIN_BOOTSTRAP_PASSWORD` (and `DEMO_PASSWORD`) for the smoke scripts if they differ from the development
-defaults. Note that `smoke_test.py` rotates the administrator password to `Admin-Secure-2026`.
+The acceptance scripts start by creating their own accounts through the API (see `scripts/smoke_setup.py`): the
+administrator creates staff accounts and two citizens register. Set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`
+to match the stack. The first run replaces the bootstrap password with `ADMIN_PASSWORD` (default
+`Admin-Secure-2026`). The integration tests load their own test-only users and complaints from
+`backend/tests/InfraPulse.IntegrationTests/TestData/test-pack.json`; that file is never shipped or seeded.
 
 ## Repository layout
 
 ```
 backend/
   src/InfraPulse.Domain          entities, complaint state machine, domain rules
-  src/InfraPulse.Application     use-case services, DTOs, validation, fixture importer, IAppDbContext port
-  src/InfraPulse.Infrastructure  EF Core + migrations, Identity, JWT, SkiaSharp, file storage, seeding
+  src/InfraPulse.Application     use-case services, DTOs, validation, IAppDbContext port
+  src/InfraPulse.Infrastructure  EF Core + migrations, Identity, JWT, SkiaSharp, file storage, start-up seeding
   src/InfraPulse.Api             REST API host (JWT, rate limiting, ProblemDetails, Serilog)
   src/InfraPulse.Portal          MVC/Razor Operations Portal host
   tests/                         xUnit v3 unit and SQL Server integration tests
 frontend/                        Angular 22 SPA (core/, shared/, features/<role>/)
-fixtures/demo-pack.json          synthetic demo data pack
-deploy/                          Dockerfiles and nginx config
-docs/                            architecture, testing evidence, AWS reference, microservices comparison
+seed/master-data.json            starter departments, wards and categories (loaded into an empty database)
+deploy/                          Dockerfiles, nginx config, Caddyfile (HTTPS)
+docs/                            deployment guide, architecture, testing evidence, AWS reference, microservices comparison
 scripts/                         dockerised dotnet/node wrappers, acceptance scripts
 TRACEABILITY.md                  milestone, requirement and HCL evidence mapping
 ```
 
 ## Documentation
 
+- [Deployment](docs/deployment.md): server setup, first sign-in, backups, known gaps before a public launch
 - [Architecture](docs/architecture.md): layers, lifecycle, security model, data model
 - [Testing and evidence](docs/testing.md)
 - [AWS reference architecture and deployment](docs/aws-reference.md) (documentation only)

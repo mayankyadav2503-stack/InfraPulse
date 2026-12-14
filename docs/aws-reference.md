@@ -1,8 +1,8 @@
 # AWS reference architecture and deployment guide
 
-> **Documentation only.** InfraPulse v1 is a synthetic-data capstone. Per the project plan, it is **not** deployed as a
-> public or real municipal production service. This document describes how the containerised system *would* map onto
-> AWS, so the design can be reviewed and assessed. Nothing here has been provisioned.
+> **Reference design, not provisioned.** The supported deployment is Docker Compose on one server
+> ([deployment.md](deployment.md)). This document describes how the same containers would map onto managed AWS
+> services when the service outgrows a single server. Nothing here has been provisioned.
 
 ## Target architecture
 
@@ -59,20 +59,19 @@
 | `Bootstrap__AdminEmail`, `Bootstrap__AdminPassword` (secret) | ✔ (first run) | — |
 | `Auth__SecureCookies=true` | ✔ | ✔ |
 | `Storage__RootPath=/mnt/efs/infrapulse` | ✔ | ✔ |
-| `Seed__DemoData` | `true` only for a demo environment | — |
-| `Fixtures__ImportEnabled` | `false` | `false` (demo only) |
+| `Seed__MasterData` | `true` for the first deployment (loads `seed/master-data.json` into an empty database) | — |
 
 ## Cost and sizing notes (indicative, not a quote)
 
 The smallest highly available layout costs roughly: two Fargate services × 2 tasks, a Multi-AZ RDS SQL Server
 instance (the largest cost item, and the SQL Server license is included), ALB, NAT or VPC endpoints, and
-CloudFront/S3/EFS at demo traffic levels. For a short assessment demo, a single-AZ RDS instance and one task per
-service cut costs a lot. Delete the stack after the demonstration.
+CloudFront/S3/EFS at municipal pilot traffic levels. A single-AZ RDS instance and one task per service cut costs a
+lot for a staging environment.
 
-## Checklist before any real deployment (out of scope for v1)
+## Checklist before a public launch (any hosting)
 
-- [ ] Formal approval. v1 must not be used as a real municipal service.
-- [ ] Replace synthetic data. Disable `Seed:DemoData` and fixture import.
+- [ ] Formal approval from the municipality.
+- [ ] Official ward list and categories in `seed/master-data.json` (or entered in the admin UI).
 - [ ] Real email delivery for password reset (currently a logging stub).
 - [ ] Penetration test, DPIA/privacy review, accessibility audit (WCAG 2.2 AA).
 - [ ] Backup/restore drill and RPO/RTO agreement.

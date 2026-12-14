@@ -16,10 +16,10 @@ web hosts and one SPA. For why it is not split into microservices, see [microser
 | Project | Responsibility | Depends on |
 |---|---|---|
 | `InfraPulse.Domain` | Entities, enums, the `Complaint` aggregate and its state machine, `DomainException` | nothing (Identity stores only, for `ApplicationUser`) |
-| `InfraPulse.Application` | Use-case services (Auth, Complaint, Photo, Officer, Worker, Insights, Admin, Lookup), DTOs, validation, audit log, fixture importer, ports (`IAppDbContext`, `IImageProcessor`, `IFileStorage`, `ITokenService`, `ICurrentUser`, …) | Domain, EF Core abstractions |
-| `InfraPulse.Infrastructure` | `AppDbContext` + migrations, complaint-number SQL sequence, Identity configuration, JWT, SkiaSharp image processor, local file storage, database initializer/seeding, notification stub | Application |
+| `InfraPulse.Application` | Use-case services (Auth, Complaint, Photo, Officer, Worker, Insights, Admin, Lookup), DTOs, validation, audit log, ports (`IAppDbContext`, `IImageProcessor`, `IFileStorage`, `ITokenService`, `ICurrentUser`, …) | Domain, EF Core abstractions |
+| `InfraPulse.Infrastructure` | `AppDbContext` + migrations, complaint-number SQL sequence, Identity configuration, JWT, SkiaSharp image processor, local file storage, database initializer (migrations, roles, bootstrap admin, master-data seed), notification stub | Application |
 | `InfraPulse.Api` | REST host: JWT bearer auth, security-stamp validation, rate limiting, ProblemDetails, security headers, Serilog, OpenAPI (Development only) | Application, Infrastructure |
-| `InfraPulse.Portal` | MVC/Razor Operations Portal: cookie auth, global antiforgery, CSP, printable reports, audit viewer, fixture import | Application, Infrastructure |
+| `InfraPulse.Portal` | MVC/Razor Operations Portal: cookie auth, global antiforgery, CSP, printable reports, audit viewer | Application, Infrastructure |
 
 The dependency rule points inward. Controllers stay thin and call application services. Services work through
 `IAppDbContext` and the other ports. All lifecycle rules live in the domain aggregate, so the API and the Portal
@@ -81,7 +81,7 @@ reopen count, handling officer, RowVersion) · `Assignments` (worker, status, st
 | Worker `/api/worker/assignments` | list, detail, `accept`, `decline`, `start`, `logs`, `photos?kind=Before|After`, `submit` |
 | Insights | `GET /api/map/complaints`, `GET /api/analytics/summary` (scope depends on role) |
 | Profile `/api/profile` | `GET`, `PUT` (own name and phone, every role) |
-| Admin `/api/admin` | `tickets/dashboard`, `tickets` (de-identified list), `tickets/{id}/handling-officer`, `users` (CRUD, role, reset-password, `{id}` account monitoring, `sign-out-everywhere`, `unlock`), `departments`, `wards`, `categories`, `resolution-policies`, `audit`, `fixtures/import` (feature-flagged) |
+| Admin `/api/admin` | `tickets/dashboard`, `tickets` (de-identified list), `tickets/{id}/handling-officer`, `users` (CRUD, role, reset-password, `{id}` account monitoring, `sign-out-everywhere`, `unlock`), `departments`, `wards`, `categories`, `resolution-policies`, `audit` |
 | Health | `GET /health` |
 
 Errors are RFC 7807 ProblemDetails with `code` and `traceId`; validation failures also carry `errors`.
@@ -110,7 +110,7 @@ that must change their password are refused.
 - **Officers:** queue (with a *My tickets* filter), citizen contact (Call link and call log for the handling officer), detail and actions (verify, reject, priority, assign, review, reopen), photos, reopen-request decisions, and printable *Overdue* and *Summary* reports.
 - **Field workers:** *My assignments*: accept or decline, start work, work log, before/after evidence upload (re-encoded, metadata stripped) and submit for review. They see only their own assignments and never the citizen's identity.
 - **Everyone:** *My profile* (`/Profile`).
-- **Administrators:** users (list, create staff accounts with a generated one-time password, account monitoring and security actions), de-identified ticket dashboard with routing to a handling officer (their home page), audit viewer, a de-identified summary, and the synthetic fixture-pack import. The import is behind a feature flag and only accepts packs marked `synthetic: true` with `.example` or `.test` emails.
+- **Administrators:** users (list, create staff accounts with a generated one-time password, account monitoring and security actions), de-identified ticket dashboard with routing to a handling officer (their home page), audit viewer and a de-identified summary.
 
 ## Configuration
 
@@ -120,8 +120,7 @@ that must change their password are refused.
 | `Jwt:SigningKey` / `Issuer` / `Audience` / `AccessTokenMinutes` / `RefreshTokenDays` | Token settings |
 | `Auth:SecureCookies` | `Secure` flag on cookies (true behind HTTPS) |
 | `Bootstrap:AdminEmail` / `AdminPassword` | First administrator |
-| `Seed:DemoData` / `DemoPassword` / `FixturePath` | Synthetic demo pack |
-| `Fixtures:ImportEnabled` | Admin fixture import |
+| `Seed:MasterData` / `MasterDataPath` | Load starter departments, wards and categories (`seed/master-data.json`) into an empty database |
 | `Storage:RootPath` | Photo and data-protection key storage (shared by API and Portal) |
 | `Uploads:*` | Size, pixel, dimension and output limits |
 | `ServiceArea:*` | Allowed bounding box, map centre, public precision |

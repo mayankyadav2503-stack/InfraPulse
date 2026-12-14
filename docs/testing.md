@@ -1,22 +1,31 @@
 # Testing strategy and evidence
 
 Testing ran continuously from M1 onward. This page records the suites, what they cover and the latest local results.
-Every command runs in Docker (see the README), so results can be reproduced on any machine.
+Commands can run in Docker through the helper scripts (see the README) or with locally installed tools.
 
-## Latest results (2026-12-05, local Docker on an 8 GB Windows laptop)
+## Latest results (2026-12-12, after removing the demo data)
+
+Run natively on a Windows laptop (.NET 10 SDK, Node, Chrome, SQL Server 2025 Developer with Windows sign-in), because
+Docker was not installed on that machine. The API and Portal ran with `ASPNETCORE_ENVIRONMENT=Production` against a
+newly created, empty database, and the Angular dev-server proxy stood in for nginx (one address for app, `/api` and
+`/portal`).
 
 | Suite | Tool | Result |
 |---|---|---|
-| Backend unit | xUnit v3 (Microsoft Testing Platform) | **61 / 61 passed** |
-| Backend integration (real SQL Server 2022, per-run throw-away database) | xUnit v3 + `WebApplicationFactory` | **26 / 26 passed, 0 skipped** |
-| Frontend unit/component | Jasmine + Karma, headless Chromium | **38 / 38 passed** |
-| API acceptance (production containers through nginx) | `scripts/smoke_test.py` | **94 / 94 checks passed** on fresh volumes (93 on a re-run: the bootstrap-password check only applies once). Known environmental flake: "lifecycle history recorded" can fail if the Docker Desktop (WSL2) clock jumps during the run, because history is ordered by timestamp. Database evidence showed an assignment stamped about 10 s after its own decline. |
-| Operations Portal acceptance | `scripts/portal_smoke_test.py` | **53 / 53 checks passed** on fresh volumes (52 on a re-run: the "verify" check only runs while the demo pothole is still unverified). Includes single sign-on, ticket replay, role checks a full field-work run (assign → accept → Before photo → start → log → After photo → submit → officer sees it), profiles for every staff role, and account management (create staff account, must-change-password, monitoring, sign out everywhere) |
-| Browser walkthrough (all four roles, every route, three detail pages) | puppeteer-core + Chromium against the Compose stack | All pages render; no page errors; role guards redirect correctly |
-| Backend build | `dotnet build -c Release` | 0 warnings, 0 errors (`AnalysisLevel=latest-recommended`) |
-| Frontend production build | `ng build` | Initial bundle 552 kB raw / 110 kB transfer, within budget |
-| Dependency audit | `dotnet list package --vulnerable --include-transitive`, `npm audit --omit=dev` | No known vulnerabilities |
+| Backend unit | xUnit v3 (Microsoft Testing Platform) | **56 / 56 passed** |
+| Backend integration (real SQL Server, per-run throw-away database, starter seed + test-only data) | xUnit v3 + `WebApplicationFactory` | **26 / 26 passed, 0 skipped** |
+| Frontend unit/component | Jasmine + Karma, headless Chrome | **38 / 38 passed** |
+| Fresh start-up (Production mode) | API start-up on an empty database | 1 user (bootstrap admin), 0 complaints, 4 departments, 10 wards, 8 categories, 4 policies; Swagger returns 404 |
+| API acceptance | `scripts/smoke_test.py` (creates its own accounts) | **95 / 95 checks passed** (the first run also verified that the bootstrap admin is blocked until the password changes) |
+| Operations Portal acceptance (through the single-address proxy) | `scripts/portal_smoke_test.py` | **55 / 55 checks passed**, including single sign-on, ticket replay, the field-work flow and account management. Both acceptance scripts were run **three times in a row** against the same database to confirm they can be repeated |
+| Backend build | `dotnet build` | 0 warnings, 0 errors (`AnalysisLevel=latest-recommended`) |
+| Frontend production build | `ng build --configuration production` | Succeeds |
+| Dependency audit | `dotnet list package --vulnerable --include-transitive`, `npm audit --omit=dev` | No known vulnerabilities (after upgrading to .NET packages 10.0.16) |
 | EF model drift | `dotnet ef migrations has-pending-model-changes` | No pending changes |
+
+**Not yet run after these changes:** the Docker images and the Compose stack (Caddy, nginx, SQL Server Express).
+Run `docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait` and both acceptance
+scripts on a machine with Docker, or let the CI `images` job do it.
 
 The same checks run in GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)). CI has not run yet,
 because no GitHub remote is configured (EXT-02).
@@ -25,8 +34,8 @@ because no GitHub remote is configured (EXT-02).
 
 | Category | Evidence |
 |---|---|
-| **Unit**: business rules, lifecycle, validation | `ComplaintLifecycleTests` (23): every transition, duplicate actions, decline restoring the pre-assignment status (including after reopening), reassignment cancelling the previous assignment, the After photo required for submission, the return-for-rework note, the reopen window/owner/duplicate/limit rules, department change only before assignment, priority changes recomputing the due date, overdue calculation, ordered history. `SupportTests` (15): complaint-number format, validator, fixture-pack synthetic rules and service-area checks, JWT claims, refresh-token hashing, short-key refusal, storage path traversal. |
-| **Integration**: API, EF Core, SQL Server, storage, transactions | `WorkflowTests`, `AuthTests` run the real API in-process against SQL Server, with migrations and demo seeding per run. |
+| **Unit**: business rules, lifecycle, validation | `ComplaintLifecycleTests` (23): every transition, duplicate actions, decline restoring the pre-assignment status (including after reopening), reassignment cancelling the previous assignment, the After photo required for submission, the return-for-rework note, the reopen window/owner/duplicate/limit rules, department change only before assignment, priority changes recomputing the due date, overdue calculation, ordered history. `SupportTests` (11): complaint-number format, validator, the starter master-data seed (every category routes to a seeded department, unique codes, ward centroids inside the service area), JWT claims, refresh-token hashing, short-key refusal, storage path traversal. |
+| **Integration**: API, EF Core, SQL Server, storage, transactions | `WorkflowTests`, `AuthTests`, `TicketTests`, `AccountTests`, `PortalSsoTests` run the real API in-process against SQL Server: migrations and the starter master-data seed, then test-only users and complaints from `TestData/test-pack.json`, per run. |
 | **API acceptance**: end-to-end workflows | `smoke_test.py`: register → submit with photo → verify → assign → accept → start → before/after → submit → return → resubmit → approve → citizen reopen request → officer decision → reopened; plus negative cases. |
 | **Frontend**: components, services, forms, routing | `auth.service.spec` (in-memory token, shared refresh, restore failure), `auth.interceptor.spec` (bearer only on `/api`, refresh-and-retry, sign-out on failed refresh, no refresh after a failed login, password-change redirect), `guards.spec`, `errors.spec`, `ui.spec` (badge component), `login.spec` (validation, navigation, open-redirect protection, error display), `register.spec` (password policy mirrors the server), `new-complaint.spec` (photo pre-validation), `admin-users.spec` (temporary passwords satisfy the policy), `app.spec` (role navigation; no complaint screens for administrators). |
 | **Authorization and privacy** | `Roles_cannot_reach_other_roles_endpoints`; `Object_level_access_is_enforced_across_citizens_departments_and_workers` (cross-citizen, cross-department 404, unassigned worker); `Administrator_has_no_operational_complaint_access` (BR-37); `TicketTests` (admin ticket list has no title, description, citizen, phone or location; routing only to an active officer of the same department; only the handling officer sees the phone and logs calls; the citizen sees the outcome but not the notes; calls are audited without notes; deactivating the officer releases the ticket); smoke checks that citizen map markers have no ID/title and are coarsened, citizen views never include worker names, worker views never include citizen identity, admin analytics have no workload/names, and the audit trail has no complaint content. |
@@ -50,7 +59,7 @@ scripts/dotnet.sh test --project tests/InfraPulse.UnitTests
 INFRAPULSE_DOCKER_NETWORK=infrapulse_dev INFRAPULSE_TEST_SQL="Server=infrapulse-sql,1433;User Id=sa;Password=…;TrustServerCertificate=True" \
   scripts/dotnet.sh test --project tests/InfraPulse.IntegrationTests
 scripts/node.sh npx ng test --watch=false
-docker compose up -d --build --wait
-ADMIN_BOOTSTRAP_PASSWORD=… python scripts/smoke_test.py http://localhost:8080
-ADMIN_BOOTSTRAP_PASSWORD=… python scripts/portal_smoke_test.py http://localhost:8080/portal
+docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait   # test stack, HTTP on :8080
+ADMIN_EMAIL=… ADMIN_BOOTSTRAP_PASSWORD=… python scripts/smoke_test.py http://localhost:8080
+ADMIN_EMAIL=… ADMIN_BOOTSTRAP_PASSWORD=… python scripts/portal_smoke_test.py http://localhost:8080/portal
 ```
