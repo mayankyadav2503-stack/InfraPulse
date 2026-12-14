@@ -1,18 +1,25 @@
-# InfraPulse local stack (capstone demo — synthetic data only, not a production deployment).
-#   cp .env.example .env   # then set the secrets
-#   docker compose up -d --build
-# One address: http://localhost:8080 (web app, /api, and the Operations Portal at /portal)
+# InfraPulse production stack for one Linux server (see docs/deployment.md).
+#   cp .env.example .env      # then set every value
+#   docker compose up -d --build --wait
+# Public entry point: https://$DOMAIN (Caddy, automatic HTTPS) -> nginx (web app, /api, /portal) -> API and Portal.
+# Only Caddy publishes ports (80, 443). SQL Server, the API, the Portal and nginx are reachable only inside the
+# Compose network.
 #
-# Sized for an 8 GB laptop: SQL Server is capped at ~1.5 GB and the .NET services use workstation GC with
-# container memory limits. Stop the stack with `docker compose stop` when not in use.
+# Local HTTP testing without a domain: add the override file, which also publishes nginx on 127.0.0.1:8080:
+#   docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait
 
 name: infrapulse
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 x-dotnet-env: &dotnet-env
   ConnectionStrings__InfraPulse: "Server=sql,1433;Database=InfraPulse;User Id=sa;Password=${SQL_SA_PASSWORD:?set SQL_SA_PASSWORD in .env};TrustServerCertificate=True;Encrypt=True"
   Storage__RootPath: /app/storage
-  Auth__SecureCookies: ${SECURE_COOKIES:-false}
-  Fixtures__ImportEnabled: ${FIXTURE_IMPORT_ENABLED:-false}
+  Auth__SecureCookies: ${SECURE_COOKIES:-true}
   TZ: UTC
 
 services:
@@ -20,11 +27,13 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_PID: Developer
+      # Express is free for production use (10 GB per database). Developer edition is not licensed for production.
+      MSSQL_PID: ${MSSQL_PID:-Express}
       MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?set SQL_SA_PASSWORD in .env}
-      MSSQL_MEMORY_LIMIT_MB: 1536
+      MSSQL_MEMORY_LIMIT_MB: ${MSSQL_MEMORY_LIMIT_MB:-1536}
     volumes:
       - stack-sqldata:/var/opt/mssql
+      - sql-backups:/var/opt/mssql/backup
     mem_limit: 2g
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
@@ -32,6 +41,7 @@ services:
       timeout: 5s
       retries: 20
       start_period: 30s
+    logging: *logging
     restart: unless-stopped
 
   api:
@@ -44,10 +54,9 @@ services:
     environment:
       <<: *dotnet-env
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY (32+ chars) in .env}
-      Bootstrap__AdminEmail: ${ADMIN_EMAIL:-admin@infrapulse.example}
+      Bootstrap__AdminEmail: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
       Bootstrap__AdminPassword: ${ADMIN_BOOTSTRAP_PASSWORD:?set ADMIN_BOOTSTRAP_PASSWORD in .env}
-      Seed__DemoData: ${SEED_DEMO_DATA:-true}
-      Seed__DemoPassword: ${DEMO_PASSWORD:-}
+      Seed__MasterData: ${SEED_MASTER_DATA:-true}
       RateLimiting__AuthPermitPerMinute: ${AUTH_PERMIT_PER_MINUTE:-20}
     volumes:
       - stack-storage:/app/storage
@@ -56,6 +65,7 @@ services:
       sql:
         condition: service_healthy
     mem_limit: 512m
+    logging: *logging
     restart: unless-stopped
 
   portal:
@@ -67,7 +77,7 @@ services:
     image: infrapulse/portal:local
     environment:
       <<: *dotnet-env
-      # One app: nginx serves the Portal at http://localhost:8080/portal (no separate port).
+      # One address: nginx serves the Portal under the web app at /portal.
       Portal__PathBase: /portal
       Portal__WebsiteUrl: /
       Portal__SsoUrl: /open-portal
@@ -76,8 +86,9 @@ services:
       - portallogs:/app/logs
     depends_on:
       api:
-        condition: service_healthy   # the API applies migrations and seeding first
+        condition: service_healthy   # the API applies migrations and the starter seed first
     mem_limit: 384m
+    logging: *logging
     restart: unless-stopped
 
   web:
@@ -85,18 +96,40 @@ services:
       context: .
       dockerfile: deploy/web.Dockerfile
     image: infrapulse/web:local
-    ports:
-      - "${WEB_PORT:-8080}:8080"
     depends_on:
       api:
         condition: service_healthy
       portal:
         condition: service_healthy
     mem_limit: 64m
+    logging: *logging
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env (e.g. infrapulse.example.org, or localhost for a local test)}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env (certificate expiry notices)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    mem_limit: 128m
+    logging: *logging
     restart: unless-stopped
 
 volumes:
   stack-sqldata:
+  sql-backups:
   stack-storage:
   apilogs:
   portallogs:
+  caddy-data:
+  caddy-config:

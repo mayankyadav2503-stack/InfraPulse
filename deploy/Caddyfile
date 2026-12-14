@@ -1,0 +1,22 @@
+# Caddy: public HTTPS entry point for InfraPulse. Gets and renews a Let's Encrypt certificate for $DOMAIN
+# automatically (ports 80 and 443 must reach this server). With DOMAIN=localhost it uses a local self-signed CA.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		# Browser ko hamesha HTTPS use karne ko kehta hai (1 saal). Domain par HTTPS chalne ke baad hi enable hona chahiye.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# 6 MB: photo uploads (API 5 MB enforce karta hai) ke liye thoda margin.
+	request_body {
+		max_size 6MB
+	}
+
+	reverse_proxy web:8080
+}
