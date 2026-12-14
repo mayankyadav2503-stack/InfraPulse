@@ -4,12 +4,15 @@ InfraPulse is a **modular monolith**. It is one SQL Server database and one shar
 web hosts and one SPA. For why it is not split into microservices, see [microservices-comparison.md](microservices-comparison.md).
 
 ```
- Browser ──► nginx (web) ──/──► Angular 22 SPA (static)
-                         └─/api──► InfraPulse.Api  ──┐
- Browser ──► InfraPulse.Portal (MVC/Razor) ──────────┤  (both reference Application + Infrastructure)
-                                                     ▼
-                                       SQL Server 2022  +  shared photo storage volume
+ Browser ──► Caddy (HTTPS) ──► nginx (web) ──/─────────► Angular 22 SPA (static)
+                                          ├─/api─────► InfraPulse.Api ─────┐
+                                          └─/portal──► InfraPulse.Portal ──┤  (both reference Application + Infrastructure)
+                                                                           ▼
+                                         SQL Server 2022  +  shared storage volume (photos, data-protection keys)
 ```
+
+Every request goes through one address. In the HTTPS layout Caddy terminates TLS; in the local HTTP layout
+(`docker-compose.http.yml`) the browser reaches nginx directly on `127.0.0.1:8080` and Caddy is not started.
 
 ## Projects and dependencies
 
@@ -57,8 +60,8 @@ Every transition appends a `ComplaintHistory` row and an `AuditEvent`.
 | Authorization | Role checks plus object-level scoping in every service. Citizens see only their own complaints; officers only their department (others return 404); workers only their assignments. Administrators get 403 on all operational endpoints (BR-37). |
 | Privacy | Citizens never see worker identity, and workers never see citizen identity. Public map markers are rounded to 3 decimals (about 100 m) with no ID or title. Admin analytics are de-identified, and audit records hold identifiers only. |
 | Uploads | Byte cap enforced while streaming; format sniffed from content (JPEG/PNG/WebP only); dimensions and pixel count checked from the header *before* decoding; EXIF orientation applied; image re-encoded as JPEG (longest edge 1920 px), which strips all metadata including GPS. Files get random names in non-public storage and are served only through an authorised `/api/photos/{id}`. |
-| Web hardening | Rate limiting on `/api/auth/*`; ProblemDetails without stack traces; `nosniff`, `X-Frame-Options: DENY`, CSP and Referrer-Policy headers; antiforgery on every portal POST; forwarded headers from the proxy; Swagger only in Development. |
-| Secrets | None in source control. `appsettings.json` ships empty secrets; Compose reads `.env`, which is git-ignored. |
+| Web hardening | Rate limiting on `/api/auth/*`; ProblemDetails without stack traces; `nosniff`, `X-Frame-Options: DENY`, CSP and Referrer-Policy headers; antiforgery on every portal POST; `X-Forwarded-For`/`-Proto` accepted from the reverse proxy (Caddy ignores client-supplied values by default; see [deployment.md §7](deployment.md#7-known-gaps-before-a-public-launch) for the direct-nginx case); Swagger only in Development. |
+| Secrets | No production secrets in source control. `appsettings.json` ships empty secrets; Compose reads `.env`, which is git-ignored. `appsettings.Development.json` (local development only, not loaded in Production) and the CI workflow contain clearly labelled throw-away values that must never be reused. |
 
 ## Data model (main tables)
 

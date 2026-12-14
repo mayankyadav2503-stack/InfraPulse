@@ -511,7 +511,9 @@ These sections are for developers.
 
 ### 12.1 Acceptance tests (Python, against a running copy)
 
-The acceptance scripts run 95 API checks and 55 Portal checks through the real website. **They create test
+The acceptance scripts run 95 API checks and 55 Portal checks through the real website. On the first run against a
+new database the API script adds one more check (the bootstrap administrator is blocked until the password is
+changed), so that run reports 96. **They create test
 accounts and complaints, and they change the administrator's password** to `Admin-Secure-2026`. So run them
 against a **separate test copy**, never against the copy you use.
 
@@ -568,7 +570,7 @@ scripts/node.sh npx ng test --watch=false
 - Keep the single quotes around the values that contain `!`, or bash will report `event not found`.
 
 The same tests run in GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) on every pull request
-and on every push to `main`. Results and coverage are recorded in [docs/testing.md](docs/testing.md).
+and on every push to `main` or `chore/project-maintenance`. Results and coverage are recorded in [docs/testing.md](docs/testing.md).
 
 ---
 
@@ -669,4 +671,5 @@ TRACEABILITY.md                  requirement and evidence mapping
 - [Testing and evidence](docs/testing.md)
 - [AWS reference architecture](docs/aws-reference.md) (documentation only, not used)
 - [Microservices comparison](docs/microservices-comparison.md)
-- [Traceability](TRACEABILITY.md)
+- [Traceability](TRACEABILITY.md): milestones, completion by level, verification status
+- [Formal acceptance checklist](docs/acceptance-checklist.md): SRS sign-off, peer review, accessibility audit, demonstration, HCL matrix

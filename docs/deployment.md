@@ -127,12 +127,15 @@ The first script replaces the bootstrap password with `ADMIN_PASSWORD` (default 
 
 ## 7. Known gaps before a public launch
 
-These are outside the current code and need decisions by the operator:
+These are not solved by the current code and need decisions by the operator. Until they are closed, InfraPulse is
+suitable for demonstrations, testing and a controlled pilot, **not** for public use with real citizens' data.
 
-| Gap | Effect | What is needed |
+| Gap | What is implemented today | What is missing / needed |
 |---|---|---|
-| No outbound email | "Forgot password" only logs that a reset was requested. Citizens cannot reset their own password. Administrators can reset staff passwords. | Implement `INotificationSender` with an SMTP or email-provider account |
-| Privacy notice and consent | The app stores citizens' names, phone numbers, photos and locations | A privacy notice, consent text and retention policy that meet India's Digital Personal Data Protection Act, 2023 |
-| Database login | The app connects as `sa` | Create a dedicated SQL login with only the rights the app needs (`db_owner` on `InfraPulse` while migrations run on start-up) |
-| Single server | No failover; downtime during updates and host maintenance | Acceptable for a pilot; see [aws-reference.md](aws-reference.md) for a managed, multi-AZ layout |
-| Monitoring | Only Docker health checks | External uptime checks on `/health`, disk and backup alerts |
+| No outbound email | "Forgot password" creates a reset token and records an audit event, but the token is only written to the log in Development, and nothing is sent in other environments. The page tells the user that emails are not sent yet. An administrator can set a temporary password for **any** account, citizens included (Users → account → Reset password); the user must change it at the next sign-in. | Implement `INotificationSender` with an SMTP server or email provider (needs an account and credentials), and deliver the temporary password from an administrator reset through a trusted channel. |
+| Privacy notice and consent | Data minimisation is built in: photo location metadata is removed, the public map is coarsened, workers never see citizen identity, administrators see de-identified data only (BR-37), and the audit trail stores identifiers, not complaint content. | A privacy notice and consent text shown at registration, a retention policy, and a way to handle deletion and access requests. There is no account-deletion or data-export feature. These must meet India's Digital Personal Data Protection Act, 2023, and need legal review. |
+| Database login | The connection string in `docker-compose.yml` (`x-dotnet-env`) uses `User Id=sa`. SQL Server is not published outside the Compose network. | Create a dedicated SQL login with only the rights the app needs (`db_owner` on `InfraPulse` while migrations run on start-up), then change the connection string in `docker-compose.yml` to use it. |
+| Open registration | Anyone who can reach the site can register as a citizen. Sign-in, registration and password-reset requests are rate-limited per client IP. | Decide whether self-registration is acceptable for the deployment; add verification (for example email or phone confirmation) if needed. |
+| Forwarded headers | The API and Portal accept `X-Forwarded-For`/`-Proto` from any sender. Behind Caddy this is safe: by default Caddy ignores these headers when a client sends them and sets its own values (no `trusted_proxies` is configured), and nginx passes Caddy's values on. When nginx is reached directly (the local HTTP override), a client can set its own IP for rate limiting and audit records. | Keep nginx unpublished in production (the default), or trust forwarded headers only from the proxy's address. |
+| Single server | One Docker host. | No failover; downtime during updates and host maintenance. Acceptable for a pilot; see [aws-reference.md](aws-reference.md) for a managed, multi-AZ layout. |
+| Monitoring | Docker health checks only. | External uptime checks on `/health`, disk and backup alerts. |

@@ -3,7 +3,22 @@
 Testing ran continuously from M1 onward. This page records the suites, what they cover and the latest local results.
 Commands can run in Docker through the helper scripts (see the README) or with locally installed tools.
 
-## Latest results (2026-12-12, after removing the demo data)
+## Verification summary
+
+| Check | Where | When | Result |
+|---|---|---|---|
+| Backend build, unit and integration tests; frontend production build and tests; dependency audits; EF model drift | Primary development machine, natively (no Docker) | 2026-12-15, current `chore/project-maintenance` code | Build 0 warnings / 0 errors; unit **56/56**; integration **26/26** (0 skipped); frontend **38/38**; production build succeeds; no vulnerable NuGet packages; `npm audit` 0 vulnerabilities; no pending model changes |
+| API and Portal acceptance scripts | Primary development machine, natively: API and Portal in Production mode on a new, empty database, Angular dev-server proxy as the single address (as on 2026-12-12) | 2026-12-15, current code | Run 1 on the new database: API **96/96** (95 checks plus the bootstrap-gate check), Portal **55/55**. Run 2: API **95/95**, Portal **55/55**. Start-up log: migrations applied, bootstrap administrator created, master data 4/10/8 |
+| Backend code coverage (SRS target: strictly greater than 60 %) | Primary development machine, in a throw-away copy of the current commit with `Microsoft.Testing.Extensions.CodeCoverage` added (the package is not part of the repository) | 2026-12-15, current code | Unit + integration merged, excluding EF migrations and compiler-generated files: **77.5 % lines** (1 759 / 2 269), **64.1 % branches**. Including migrations: 88.8 % lines. The Portal assembly is exercised by the Portal acceptance script, not by .NET tests, so it is not in this figure |
+| API and Portal acceptance scripts (historical) | Primary development machine, natively | 2026-12-12, after the demo-data removal | API 95/95 and Portal 55/55, three consecutive runs |
+| Docker Compose stack (build, start, verification) | **A separate machine with Docker** (Docker is not installed on the primary development machine) | After the demo-data removal and the latest application changes | **Complete**, as reported by the developer. Run logs are not stored in this repository |
+| GitHub Actions CI (backend, frontend, container images with acceptance scripts) | GitHub-hosted runners | 2026-12-06, `main` at `ad6a4f2` (the pre-maintenance baseline), run 47640857648 | All three jobs **passed**. CI has **not run** on `chore/project-maintenance` yet |
+
+Formatting: the CI workflow does not enforce a code formatter. `dotnet format --verify-no-changes` reports whitespace
+line-wrapping findings in two integration-test files, and Prettier was never applied to the frontend (50 files differ
+from its default style). Both predate the maintenance work.
+
+## Results of 2026-12-12 (after removing the demo data)
 
 Run natively on a Windows laptop (.NET 10 SDK, Node, Chrome, SQL Server 2025 Developer with Windows sign-in), because
 Docker was not installed on that machine. The API and Portal ran with `ASPNETCORE_ENVIRONMENT=Production` against a
@@ -23,13 +38,24 @@ newly created, empty database, and the Angular dev-server proxy stood in for ngi
 | Dependency audit | `dotnet list package --vulnerable --include-transitive`, `npm audit --omit=dev` | No known vulnerabilities (after upgrading to .NET packages 10.0.16) |
 | EF model drift | `dotnet ef migrations has-pending-model-changes` | No pending changes |
 
-**Not yet run after these changes:** the Docker images and the Compose stack (Caddy, nginx, SQL Server Express).
-Run `docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait web` and both acceptance
-scripts on a machine with Docker, or let the CI `images` job do it.
+The Docker images and Compose stack were verified afterwards on a separate machine with Docker (see the summary
+above). To repeat that check: `docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait web`,
+then both acceptance scripts (see the README, section 12).
 
 The same checks run in GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) on pull requests and
-pushes to `main`. CI has not run yet: the work is on the `chore/project-maintenance` branch and no pull request has
-been opened (EXT-02).
+on pushes to `main` and `chore/project-maintenance`.
+
+## How backend coverage was measured
+
+```bash
+# in a throw-away copy: add Microsoft.Testing.Extensions.CodeCoverage to both test projects, then
+dotnet test --project tests/InfraPulse.UnitTests -c Release --coverage --coverage-output-format cobertura --coverage-output unit.cobertura.xml
+dotnet test --project tests/InfraPulse.IntegrationTests -c Release --coverage --coverage-output-format cobertura --coverage-output integration.cobertura.xml
+# merge both reports per line (maximum hits) and report line and branch rates
+```
+
+The package is not added to the repository, so CI does not measure or gate coverage. Adding it (and a CI gate that
+fails when line coverage is 60 % or less) is a one-line change per test project, left for the project owner to approve.
 
 ## Coverage by test category (plan §6)
 
