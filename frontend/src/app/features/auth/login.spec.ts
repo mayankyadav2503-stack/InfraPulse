@@ -42,7 +42,7 @@ describe('LoginPage', () => {
   });
 
   it('signs in and navigates to the role home', async () => {
-    const { fixture } = await fill('officer.roads@infrapulse.example', 'Demo-Pass-2026');
+    const { fixture } = await fill('officer@example.test', 'Valid-Pass-2026');
     const done = fixture.componentInstance.submit();
     http.expectOne('/api/auth/login').flush(fakeAuth('Officer'));
     await done;
@@ -50,7 +50,7 @@ describe('LoginPage', () => {
   });
 
   it('ignores external return URLs (open-redirect protection)', async () => {
-    const { fixture } = await fill('citizen1@infrapulse.example', 'Demo-Pass-2026');
+    const { fixture } = await fill('citizen@example.test', 'Valid-Pass-2026');
     fixture.componentRef.setInput('returnUrl', '//evil.example/');
     const done = fixture.componentInstance.submit();
     http.expectOne('/api/auth/login').flush(fakeAuth('Citizen'));
@@ -59,7 +59,7 @@ describe('LoginPage', () => {
   });
 
   it('shows the API error message', async () => {
-    const { fixture, el } = await fill('citizen1@infrapulse.example', 'wrong-password');
+    const { fixture, el } = await fill('citizen@example.test', 'wrong-password');
     const done = fixture.componentInstance.submit();
     http.expectOne('/api/auth/login').flush({ title: 'Invalid email or password.' }, { status: 401, statusText: 'Unauthorized' });
     await done;

@@ -105,14 +105,6 @@ public class ImageProcessorTests
             p.ProcessAsync(new MemoryStream(bytes), 10, TestContext.Current.CancellationToken));
     }
 
-    [Fact]
-    public async Task Placeholder_is_valid_jpeg()
-    {
-        var img = await Create().CreatePlaceholderAsync("x", 3, TestContext.Current.CancellationToken);
-        Assert.Equal(0xFF, img.Content[0]);
-        Assert.Equal(0xD8, img.Content[1]);
-    }
-
     private static byte[] BuildBmp(int w, int h)
     {
         var rowSize = (w * 3 + 3) & ~3;

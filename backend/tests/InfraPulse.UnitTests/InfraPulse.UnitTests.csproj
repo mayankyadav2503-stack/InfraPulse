@@ -14,7 +14,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="..\..\..\fixtures\demo-pack.json" Link="fixtures\demo-pack.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\seed\master-data.json" Link="seed\master-data.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

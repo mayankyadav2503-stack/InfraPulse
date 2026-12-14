@@ -1,5 +1,4 @@
 using InfraPulse.Application.Common;
-using InfraPulse.Application.Fixtures;
 using InfraPulse.Domain;
 using InfraPulse.Domain.Entities;
 using InfraPulse.Infrastructure.Files;
@@ -62,64 +61,56 @@ public class ValidatorTests
         new Validator().Required("a", "value").Email("e", "person@example.test").Range("x", 1, 0, 2).ThrowIfInvalid();
 }
 
-public class FixtureValidationTests
+/// <summary>
+/// Production starter seed (seed/master-data.json) ko check karta hai: galat department code ya service area ke
+/// bahar ward centroid hone par pehle deploy ka startup hi fail ho jaata, isliye yeh galti yahin pakadni hai.
+/// </summary>
+public class MasterDataSeedTests
 {
-    private static readonly ServiceAreaOptions Area = new();
+    private sealed record Seed(List<Dept> Departments, List<WardRow> Wards, List<Cat> Categories);
+    private sealed record Dept(string Code, string Name);
+    private sealed record WardRow(string Code, string Name, double Lat, double Lng);
+    private sealed record Cat(string Name, string Department, Priority DefaultPriority);
 
-    [Fact]
-    public void Pack_must_be_declared_synthetic_and_use_reserved_domains()
+    private static Seed Load()
     {
-        var pack = new FixturePack
+        var path = Path.Combine(AppContext.BaseDirectory, "seed", "master-data.json");
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
         {
-            PackId = "x",
-            Synthetic = false,
-            Users = [new FixtureUser("Real Person", "someone@gmail.com", Roles.Citizen, null)],
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+            ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip,
         };
-        var errors = FixtureImporter.ValidateSynthetic(pack, Area);
-        Assert.Contains(errors, e => e.Contains("synthetic", StringComparison.Ordinal));
-        Assert.Contains(errors, e => e.Contains("reserved", StringComparison.Ordinal));
+        return System.Text.Json.JsonSerializer.Deserialize<Seed>(File.ReadAllText(path), options)!;
     }
 
     [Fact]
-    public void Complaints_outside_service_area_are_rejected()
+    public void Every_category_routes_to_a_seeded_department()
     {
-        var pack = new FixturePack
+        var seed = Load();
+        var codes = seed.Departments.Select(d => d.Code.ToUpperInvariant()).ToHashSet();
+        Assert.NotEmpty(seed.Categories);
+        Assert.All(seed.Categories, c => Assert.Contains(c.Department.ToUpperInvariant(), codes));
+    }
+
+    [Fact]
+    public void Codes_and_names_are_unique()
+    {
+        var seed = Load();
+        Assert.Equal(seed.Departments.Count, seed.Departments.Select(d => d.Code.ToUpperInvariant()).Distinct().Count());
+        Assert.Equal(seed.Wards.Count, seed.Wards.Select(w => w.Code.ToUpperInvariant()).Distinct().Count());
+        Assert.Equal(seed.Categories.Count, seed.Categories.Select(c => c.Name).Distinct().Count());
+    }
+
+    [Fact]
+    public void Ward_centroids_are_inside_the_service_area()
+    {
+        var area = new ServiceAreaOptions();
+        Assert.All(Load().Wards, w =>
         {
-            PackId = "x",
-            Synthetic = true,
-            Complaints = [new FixtureComplaint("c@x.example", "t", "d", "cat", "W01", 0, 0, null, 1, "submitted", null, null)],
-        };
-        Assert.Single(FixtureImporter.ValidateSynthetic(pack, Area));
+            Assert.InRange(w.Lat, area.MinLatitude, area.MaxLatitude);
+            Assert.InRange(w.Lng, area.MinLongitude, area.MaxLongitude);
+        });
     }
-
-    [Theory]
-    [InlineData("+91 50000 00101", true)]
-    [InlineData("+91 98765 43210", false)]   // real mobile range must be refused
-    [InlineData("9876543210", false)]
-    public void Fixture_phone_numbers_must_be_fictitious(string phone, bool valid)
-    {
-        var pack = new FixturePack
-        {
-            PackId = "x",
-            Synthetic = true,
-            Users = [new FixtureUser("Citizen", "c@x.example", Roles.Citizen, null, phone)],
-        };
-        Assert.Equal(valid, FixtureImporter.ValidateSynthetic(pack, Area).Count == 0);
-    }
-
-    [Fact]
-    public void Bundled_demo_pack_is_valid_synthetic_data()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "fixtures", "demo-pack.json");
-        var pack = FixtureImporter.Parse(File.ReadAllText(path));
-        Assert.Empty(FixtureImporter.ValidateSynthetic(pack, Area));
-        Assert.Contains(pack.Users, u => u.Role == Roles.Officer);
-        Assert.Contains(pack.Users, u => u.Role == Roles.FieldWorker);
-    }
-
-    [Fact]
-    public void Invalid_json_is_a_validation_error() =>
-        Assert.Throws<ValidationException>(() => FixtureImporter.Parse("{ not json"));
 }
 
 public class TokenServiceTests

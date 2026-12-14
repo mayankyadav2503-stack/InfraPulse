@@ -47,24 +47,6 @@ public sealed class SkiaImageProcessor(IOptions<UploadOptions> options) : IImage
         return Render(bitmap, codec.EncodedOrigin, o.OutputMaxEdge, o.JpegQuality);
     }
 
-    public Task<ProcessedImage> CreatePlaceholderAsync(string label, int seed, CancellationToken ct)
-    {
-        var random = new Random(seed);
-        var baseColor = new SKColor((byte)random.Next(60, 200), (byte)random.Next(60, 200), (byte)random.Next(60, 200));
-        var info = new SKImageInfo(640, 480, SKColorType.Rgba8888, SKAlphaType.Premul);
-        using var surface = SKSurface.Create(info);
-        var canvas = surface.Canvas;
-        canvas.Clear(baseColor);
-        using var stripe = new SKPaint { Color = baseColor.WithAlpha(255).WithRed((byte)(baseColor.Red * 0.8)), IsAntialias = true, StrokeWidth = 18 };
-        for (var x = -480 + (seed % 48); x < 640; x += 48) canvas.DrawLine(x, 0, x + 480, 480, stripe);
-        using var ground = new SKPaint { Color = new SKColor(90, 90, 90) };
-        canvas.DrawRect(0, 360, 640, 120, ground);
-        _ = label; // Placeholders are synthetic; no text is rendered (avoids a font dependency).
-        using var image = surface.Snapshot();
-        using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, 75);
-        return Task.FromResult(new ProcessedImage(encoded.ToArray(), "image/jpeg", 640, 480));
-    }
-
     /// <summary>Applies EXIF orientation and downscaling in one draw, then encodes a fresh metadata-free JPEG.</summary>
     internal static ProcessedImage Render(SKBitmap source, SKEncodedOrigin origin, int maxEdge, int quality)
     {

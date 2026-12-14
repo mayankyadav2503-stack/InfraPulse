@@ -1,5 +1,4 @@
 using InfraPulse.Application.Common;
-using InfraPulse.Application.Fixtures;
 using InfraPulse.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -20,7 +19,6 @@ public static class DependencyInjection
         services.AddScoped<WorkerService>();
         services.AddScoped<InsightsService>();
         services.AddScoped<AdminService>();
-        services.AddScoped<FixtureImporter>();
         return services;
     }
 }

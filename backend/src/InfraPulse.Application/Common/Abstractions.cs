@@ -55,9 +55,6 @@ public interface IImageProcessor
 {
     /// <summary>Validates, bounds, strips all metadata (EXIF/GPS/XMP/IPTC) and re-encodes an uploaded image.</summary>
     Task<ProcessedImage> ProcessAsync(Stream input, long declaredLength, CancellationToken ct);
-
-    /// <summary>Generates a synthetic placeholder image (used by fixture packs; no real photos in the capstone).</summary>
-    Task<ProcessedImage> CreatePlaceholderAsync(string label, int seed, CancellationToken ct);
 }
 
 public interface IFileStorage

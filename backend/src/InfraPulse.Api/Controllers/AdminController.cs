@@ -1,6 +1,5 @@
 using InfraPulse.Application.Common;
 using InfraPulse.Application.Contracts;
-using InfraPulse.Application.Fixtures;
 using InfraPulse.Application.Services;
 using InfraPulse.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -15,7 +14,7 @@ namespace InfraPulse.Api.Controllers;
 [ApiController]
 [Route("api/admin")]
 [Authorize(Roles = Roles.Administrator)]
-public sealed class AdminController(AdminService admin, FixtureImporter importer, ICurrentUser currentUser, IConfiguration config) : ControllerBase
+public sealed class AdminController(AdminService admin) : ControllerBase
 {
     [HttpGet("users")]
     public Task<PagedResult<UserDto>> Users([FromQuery] UserQuery q, CancellationToken ct) => admin.ListUsersAsync(q, ct);
@@ -94,16 +93,4 @@ public sealed class AdminController(AdminService admin, FixtureImporter importer
 
     [HttpGet("audit")]
     public Task<PagedResult<AuditEventDto>> Audit([FromQuery] AuditQuery q, CancellationToken ct) => admin.QueryAuditAsync(q, ct);
-
-    /// <summary>Imports an approved synthetic fixture pack. Disabled unless Fixtures:ImportEnabled is true.</summary>
-    [HttpPost("fixtures/import")]
-    [RequestSizeLimit(2 * 1024 * 1024)]
-    public async Task<ActionResult<FixtureImportResult>> ImportFixtures(IFormFile pack, [FromForm] string userPassword, CancellationToken ct)
-    {
-        if (!config.GetValue("Fixtures:ImportEnabled", false))
-            throw new ForbiddenException("Fixture import is disabled in this environment.");
-        using var reader = new StreamReader(pack.OpenReadStream());
-        var parsed = FixtureImporter.Parse(await reader.ReadToEndAsync(ct));
-        return await importer.ImportAsync(parsed, userPassword, currentUser.UserId, ct);
-    }
 }

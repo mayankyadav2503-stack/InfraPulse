@@ -1,6 +1,5 @@
 using InfraPulse.Application.Common;
 using InfraPulse.Application.Contracts;
-using InfraPulse.Application.Fixtures;
 using InfraPulse.Application.Services;
 using InfraPulse.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -31,12 +30,12 @@ public sealed record TicketsViewModel(
     AdminTicketDashboardDto Dashboard, PagedResult<AdminTicketDto> Page, AdminTicketQuery Query, LookupsDto Lookups, IReadOnlyList<UserDto> Officers);
 
 /// <summary>
-/// Administrator views: de-identified ticket dashboard and routing, identifier-only audit viewer, de-identified summary and synthetic fixture import.
+/// Administrator views: de-identified ticket dashboard and routing, identifier-only audit viewer, and de-identified summary.
 /// No complaint content is reachable from here (BR-37).
 /// </summary>
 [Authorize(Roles = Roles.Administrator)]
 public sealed class AdminController(
-    AdminService admin, InsightsService insights, LookupService lookups, FixtureImporter importer, ICurrentUser currentUser, IConfiguration config) : Controller
+    AdminService admin, InsightsService insights, LookupService lookups) : Controller
 {
     public async Task<IActionResult> Tickets([FromQuery] AdminTicketQuery query, CancellationToken ct)
     {
@@ -147,40 +146,4 @@ public sealed class AdminController(
     }
 
     public async Task<IActionResult> Summary(CancellationToken ct) => View(await insights.GetAnalyticsAsync(ct));
-
-    [HttpGet]
-    public IActionResult Fixtures()
-    {
-        ViewData["Enabled"] = config.GetValue("Fixtures:ImportEnabled", false);
-        return View();
-    }
-
-    [HttpPost]
-    [RequestSizeLimit(2 * 1024 * 1024)]
-    public async Task<IActionResult> Fixtures(IFormFile? pack, string? userPassword, CancellationToken ct)
-    {
-        ViewData["Enabled"] = config.GetValue("Fixtures:ImportEnabled", false);
-        if (!(bool)ViewData["Enabled"]!)
-        {
-            TempData["Error"] = "Fixture import is disabled in this environment.";
-            return View();
-        }
-        if (pack is null || pack.Length == 0)
-        {
-            TempData["Error"] = "Choose a fixture pack (.json) to import.";
-            return View();
-        }
-        try
-        {
-            using var reader = new StreamReader(pack.OpenReadStream());
-            var parsed = FixtureImporter.Parse(await reader.ReadToEndAsync(ct));
-            var result = await importer.ImportAsync(parsed, userPassword ?? "", currentUser.UserId, ct);
-            return View("FixturesResult", result);
-        }
-        catch (ValidationException ex)
-        {
-            TempData["Error"] = string.Join(" ", ex.Errors.SelectMany(e => e.Value));
-            return View();
-        }
-    }
 }

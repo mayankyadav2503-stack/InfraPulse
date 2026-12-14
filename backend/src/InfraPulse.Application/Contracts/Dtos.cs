@@ -188,5 +188,3 @@ public sealed record AdminTicketDashboardDto(
     IReadOnlyList<CountItem> ByStatus, IReadOnlyList<DepartmentTicketStats> ByDepartment, IReadOnlyList<OfficerTicketLoad> OfficerLoad);
 
 public sealed record AssignHandlingOfficerRequest(Guid OfficerId);
-
-public sealed record FixtureImportResult(int Departments, int Wards, int Categories, int Users, int Complaints, IReadOnlyList<string> Warnings);

@@ -5,7 +5,7 @@ describe('password validators', () => {
   const check = (v: string) => passwordPolicy(new FormControl(v));
 
   it('mirrors the server policy (10+ chars, upper, lower, digit)', () => {
-    expect(check('Demo-Pass-2026')).toBeNull();
+    expect(check('Valid-Pass-2026')).toBeNull();
     expect(check('Short1A')).toEqual({ policy: true });
     expect(check('alllowercase123')).toEqual({ policy: true });
     expect(check('ALLUPPERCASE123')).toEqual({ policy: true });

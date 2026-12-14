@@ -1,0 +1,124 @@
+{
+  "departments": [
+    {
+      "code": "ROADS",
+      "name": "Roads & Footpaths"
+    },
+    {
+      "code": "WATER",
+      "name": "Water Supply & Drainage"
+    },
+    {
+      "code": "SANIT",
+      "name": "Sanitation & Waste"
+    },
+    {
+      "code": "LIGHT",
+      "name": "Street Lighting & Electrical"
+    }
+  ],
+  "wards": [
+    {
+      "code": "W01",
+      "name": "Hazratganj",
+      "lat": 26.85,
+      "lng": 80.947
+    },
+    {
+      "code": "W02",
+      "name": "Aminabad",
+      "lat": 26.846,
+      "lng": 80.925
+    },
+    {
+      "code": "W03",
+      "name": "Gomti Nagar",
+      "lat": 26.856,
+      "lng": 81.005
+    },
+    {
+      "code": "W04",
+      "name": "Charbagh",
+      "lat": 26.832,
+      "lng": 80.922
+    },
+    {
+      "code": "W05",
+      "name": "Aliganj",
+      "lat": 26.893,
+      "lng": 80.942
+    },
+    {
+      "code": "W06",
+      "name": "Indira Nagar",
+      "lat": 26.872,
+      "lng": 80.996
+    },
+    {
+      "code": "W07",
+      "name": "Alambagh",
+      "lat": 26.815,
+      "lng": 80.905
+    },
+    {
+      "code": "W08",
+      "name": "Chowk",
+      "lat": 26.869,
+      "lng": 80.912
+    },
+    {
+      "code": "W09",
+      "name": "Mahanagar",
+      "lat": 26.873,
+      "lng": 80.96
+    },
+    {
+      "code": "W10",
+      "name": "Jankipuram",
+      "lat": 26.93,
+      "lng": 80.942
+    }
+  ],
+  "categories": [
+    {
+      "name": "Pothole",
+      "department": "ROADS",
+      "defaultPriority": "High"
+    },
+    {
+      "name": "Damaged footpath",
+      "department": "ROADS",
+      "defaultPriority": "Medium"
+    },
+    {
+      "name": "Water leakage",
+      "department": "WATER",
+      "defaultPriority": "High"
+    },
+    {
+      "name": "Blocked drain",
+      "department": "WATER",
+      "defaultPriority": "Medium"
+    },
+    {
+      "name": "Garbage not collected",
+      "department": "SANIT",
+      "defaultPriority": "Medium"
+    },
+    {
+      "name": "Illegal dumping",
+      "department": "SANIT",
+      "defaultPriority": "Low"
+    },
+    {
+      "name": "Streetlight not working",
+      "department": "LIGHT",
+      "defaultPriority": "Medium"
+    },
+    {
+      "name": "Exposed electrical wiring",
+      "department": "LIGHT",
+      "defaultPriority": "Critical"
+    }
+  ]
+}

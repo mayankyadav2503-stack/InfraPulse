@@ -16,6 +16,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <Content Include="..\..\..\fixtures\demo-pack.json" Link="fixtures\demo-pack.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Starter master data (departments, wards, categories): sirf khaali database par ek baar load hota hai. -->
+    <Content Include="..\..\..\seed\master-data.json" Link="seed\master-data.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

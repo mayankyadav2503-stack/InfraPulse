@@ -16,7 +16,7 @@ COPY backend/src/InfraPulse.Api/*.csproj backend/src/InfraPulse.Api/
 COPY backend/src/InfraPulse.Portal/*.csproj backend/src/InfraPulse.Portal/
 RUN dotnet restore backend/src/${PROJECT}/${PROJECT}.csproj
 COPY backend/src backend/src
-COPY fixtures fixtures
+COPY seed seed
 RUN dotnet publish backend/src/${PROJECT}/${PROJECT}.csproj -c Release --no-restore -o /out /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

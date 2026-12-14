@@ -1,5 +1,6 @@
 using InfraPulse.Application.Common;
-using InfraPulse.Application.Fixtures;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using InfraPulse.Domain;
 using InfraPulse.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
@@ -13,7 +14,8 @@ namespace InfraPulse.Infrastructure.Persistence;
 
 /// <summary>
 /// Startup tasks: apply migrations, ensure the four fixed roles and default resolution policies, bootstrap the
-/// first administrator from configuration (no hard-coded credentials), and optionally load the synthetic demo pack.
+/// first administrator from configuration (no hard-coded credentials), and seed the starter master data
+/// (departments, wards, categories) on an empty database.
 /// </summary>
 public static partial class DatabaseInitializer
 {
@@ -32,8 +34,8 @@ public static partial class DatabaseInitializer
         await EnsurePoliciesAsync(db, ct);
         await BootstrapAdminAsync(sp, config, logger, ct);
 
-        if (config.GetValue("Seed:DemoData", false))
-            await SeedDemoAsync(sp, config, logger, ct);
+        if (config.GetValue("Seed:MasterData", true))
+            await SeedMasterDataAsync(sp, config, logger, ct);
     }
 
     private static async Task MigrateWithRetryAsync(AppDbContext db, ILogger logger, CancellationToken ct)
@@ -114,28 +116,61 @@ public static partial class DatabaseInitializer
         LogAdminCreated(logger);
     }
 
-    private static async Task SeedDemoAsync(IServiceProvider sp, IConfiguration config, ILogger logger, CancellationToken ct)
+    /// <summary>
+    /// Starter master data sirf tab load hota hai jab departments, wards aur categories teeno tables khaali hon,
+    /// yaani pehli baar deploy par. Uske baad admin Master data page se sab edit karta hai, aur restart par
+    /// yeh seed admin ke changes ko kabhi overwrite nahi karta.
+    /// </summary>
+    private static async Task SeedMasterDataAsync(IServiceProvider sp, IConfiguration config, ILogger logger, CancellationToken ct)
     {
         var db = sp.GetRequiredService<AppDbContext>();
-        if (await db.Complaints.AnyAsync(ct)) return;
+        if (await db.Departments.AnyAsync(ct) || await db.Wards.AnyAsync(ct) || await db.Categories.AnyAsync(ct)) return;
 
-        var password = config["Seed:DemoPassword"];
         var env = sp.GetRequiredService<IHostEnvironment>();
-        var relative = config["Seed:FixturePath"] ?? "fixtures/demo-pack.json";
-        var path = new[] { env.ContentRootPath, AppContext.BaseDirectory }
+        var relative = config["Seed:MasterDataPath"] ?? "seed/master-data.json";
+        // Path absolute bhi ho sakta hai; relative ho to content root aur phir app folder mein dhoondte hain.
+        var path = Path.IsPathRooted(relative) ? relative : new[] { env.ContentRootPath, AppContext.BaseDirectory }
             .Select(root => Path.Combine(root, relative))
             .FirstOrDefault(File.Exists) ?? Path.Combine(env.ContentRootPath, relative);
-        if (string.IsNullOrWhiteSpace(password) || !File.Exists(path))
+        if (!File.Exists(path))
         {
-            LogSeedSkipped(logger, path);
+            LogMasterDataMissing(logger, path);
             return;
         }
 
-        var pack = FixtureImporter.Parse(await File.ReadAllTextAsync(path, ct));
-        var result = await sp.GetRequiredService<FixtureImporter>().ImportAsync(pack, password, null, ct);
-        LogSeeded(logger, result.Users, result.Complaints, result.Warnings.Count);
-        foreach (var w in result.Warnings) LogSeedWarning(logger, w);
+        var seed = JsonSerializer.Deserialize<MasterDataSeed>(await File.ReadAllTextAsync(path, ct), SeedJson)
+            ?? throw new InvalidOperationException($"Master data seed '{path}' is empty.");
+
+        foreach (var d in seed.Departments)
+            db.Departments.Add(new Department { Code = d.Code.Trim().ToUpperInvariant(), Name = d.Name.Trim() });
+        foreach (var w in seed.Wards)
+            db.Wards.Add(new Ward { Code = w.Code.Trim().ToUpperInvariant(), Name = w.Name.Trim(), CentroidLatitude = w.Lat, CentroidLongitude = w.Lng });
+        await db.SaveChangesAsync(ct);
+
+        // Category apne department ke code se link hoti hai; galat code ho to startup fail karna behtar hai,
+        // warna citizens ko ek aisi category dikhegi jo kisi department tak route hi nahi hoti.
+        var deptByCode = await db.Departments.ToDictionaryAsync(d => d.Code, ct);
+        foreach (var c in seed.Categories)
+        {
+            if (!deptByCode.TryGetValue(c.Department.Trim().ToUpperInvariant(), out var dept))
+                throw new InvalidOperationException($"Master data seed: category '{c.Name}' names unknown department '{c.Department}'.");
+            db.Categories.Add(new Category { Name = c.Name.Trim(), DepartmentId = dept.Id, DefaultPriority = c.DefaultPriority });
+        }
+        await db.SaveChangesAsync(ct);
+        LogMasterDataSeeded(logger, seed.Departments.Count, seed.Wards.Count, seed.Categories.Count);
     }
+
+    private static readonly JsonSerializerOptions SeedJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    private sealed record MasterDataSeed(List<SeedDepartment> Departments, List<SeedWard> Wards, List<SeedCategory> Categories);
+    private sealed record SeedDepartment(string Code, string Name);
+    private sealed record SeedWard(string Code, string Name, double Lat, double Lng);
+    private sealed record SeedCategory(string Name, string Department, Priority DefaultPriority);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database migrations applied.")]
     private static partial void LogMigrated(ILogger logger);
@@ -152,12 +187,9 @@ public static partial class DatabaseInitializer
     [LoggerMessage(Level = LogLevel.Information, Message = "Bootstrap administrator created; password change is required at first sign-in.")]
     private static partial void LogAdminCreated(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Demo seed skipped: Seed:DemoPassword not set or fixture file missing ({Path}).")]
-    private static partial void LogSeedSkipped(ILogger logger, string path);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Master data seed file not found ({Path}); create departments, wards and categories in the admin UI.")]
+    private static partial void LogMasterDataMissing(ILogger logger, string path);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Synthetic demo pack loaded: {Users} users, {Complaints} complaints, {Warnings} warnings.")]
-    private static partial void LogSeeded(ILogger logger, int users, int complaints, int warnings);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Fixture warning: {Warning}")]
-    private static partial void LogSeedWarning(ILogger logger, string warning);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Starter master data loaded: {Departments} departments, {Wards} wards, {Categories} categories.")]
+    private static partial void LogMasterDataSeeded(ILogger logger, int departments, int wards, int categories);
 }

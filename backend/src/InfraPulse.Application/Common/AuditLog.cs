@@ -44,7 +44,6 @@ public static class AuditEvents
     public const string ProfileUpdated = "auth.profile.updated";
     public const string MasterDataChanged = "admin.master_data.changed";
     public const string PolicyChanged = "admin.policy.changed";
-    public const string FixtureImported = "admin.fixture.imported";
     public const string HandlingOfficerAssigned = "admin.ticket.officer_assigned";
     public const string CitizenCalled = "complaint.citizen_called";
 }
