@@ -25,7 +25,8 @@ public sealed partial class AppExceptionHandler(IProblemDetailsService problemDe
 
         if (status == StatusCodes.Status500InternalServerError) LogUnhandled(logger, exception);
 
-        var problem = new ProblemDetails { Status = status, Title = title, Type = $"https://infrapulse.example/problems/{code}" };
+        // RFC 7807 "type" ek URI hona chahiye; URN use karte hain taaki kisi aise domain ka link na bane jo hamara nahi hai.
+        var problem = new ProblemDetails { Status = status, Title = title, Type = $"urn:infrapulse:problem:{code}" };
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = http.TraceIdentifier;
         if (exception is ValidationException ve) problem.Extensions["errors"] = ve.Errors;
