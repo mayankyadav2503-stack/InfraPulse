@@ -5,8 +5,9 @@
 # Only Caddy publishes ports (80, 443). SQL Server, the API, the Portal and nginx are reachable only inside the
 # Compose network.
 #
-# Local HTTP testing without a domain: add the override file, which also publishes nginx on 127.0.0.1:8080:
-#   docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait
+# Local HTTP testing without a domain: add the override file, which publishes nginx on 127.0.0.1:8080, and name the
+# web service so that Caddy (ports 80/443) is not started:
+#   docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait web
 
 name: infrapulse
 

@@ -1,6 +1,7 @@
 # Override for local and CI testing over plain HTTP (no domain, no certificates):
-#   docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait
-# Publishes nginx on 127.0.0.1:8080 only and turns off the Secure cookie flag, which browsers require for HTTP.
+#   docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait web
+# Naming "web" starts sql, api, portal and web but not caddy, so host ports 80/443 stay free and no domain is needed.
+# Publishes nginx on 127.0.0.1:${WEB_PORT:-8080} only and turns off the Secure cookie flag, which browsers require for HTTP.
 # Never use this override on a public server.
 
 services:

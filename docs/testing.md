@@ -24,11 +24,12 @@ newly created, empty database, and the Angular dev-server proxy stood in for ngi
 | EF model drift | `dotnet ef migrations has-pending-model-changes` | No pending changes |
 
 **Not yet run after these changes:** the Docker images and the Compose stack (Caddy, nginx, SQL Server Express).
-Run `docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait` and both acceptance
+Run `docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait web` and both acceptance
 scripts on a machine with Docker, or let the CI `images` job do it.
 
-The same checks run in GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)). CI has not run yet,
-because no GitHub remote is configured (EXT-02).
+The same checks run in GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) on pull requests and
+pushes to `main`. CI has not run yet: the work is on the `chore/project-maintenance` branch and no pull request has
+been opened (EXT-02).
 
 ## Coverage by test category (plan §6)
 
@@ -39,9 +40,9 @@ because no GitHub remote is configured (EXT-02).
 | **API acceptance**: end-to-end workflows | `smoke_test.py`: register → submit with photo → verify → assign → accept → start → before/after → submit → return → resubmit → approve → citizen reopen request → officer decision → reopened; plus negative cases. |
 | **Frontend**: components, services, forms, routing | `auth.service.spec` (in-memory token, shared refresh, restore failure), `auth.interceptor.spec` (bearer only on `/api`, refresh-and-retry, sign-out on failed refresh, no refresh after a failed login, password-change redirect), `guards.spec`, `errors.spec`, `ui.spec` (badge component), `login.spec` (validation, navigation, open-redirect protection, error display), `register.spec` (password policy mirrors the server), `new-complaint.spec` (photo pre-validation), `admin-users.spec` (temporary passwords satisfy the policy), `app.spec` (role navigation; no complaint screens for administrators). |
 | **Authorization and privacy** | `Roles_cannot_reach_other_roles_endpoints`; `Object_level_access_is_enforced_across_citizens_departments_and_workers` (cross-citizen, cross-department 404, unassigned worker); `Administrator_has_no_operational_complaint_access` (BR-37); `TicketTests` (admin ticket list has no title, description, citizen, phone or location; routing only to an active officer of the same department; only the handling officer sees the phone and logs calls; the citizen sees the outcome but not the notes; calls are audited without notes; deactivating the officer releases the ticket); smoke checks that citizen map markers have no ID/title and are coarsened, citizen views never include worker names, worker views never include citizen identity, admin analytics have no workload/names, and the audit trail has no complaint content. |
-| **Security**: auth, tokens, input, images, errors | Lockout after 5 failures; weak passwords and duplicates rejected; HttpOnly refresh cookie; refresh rotation and reuse detection; password change revokes existing access tokens immediately (security stamp); bootstrap admin gated until password change; forgot-password does not reveal account existence; `ImageProcessorTests` (EXIF/GPS stripped, orientation applied, downscaling, content sniffing beats a spoofed extension, BMP refused, dimension bomb refused before decoding, byte limit enforced even when `Content-Length` lies); `Invalid_uploads_are_rejected`; ProblemDetails with no stack traces; Swagger returns 404 in production (manual `curl` check on the Compose stack). |
+| **Security**: auth, tokens, input, images, errors | Lockout after 5 failures; weak passwords and duplicates rejected; HttpOnly refresh cookie; refresh rotation and reuse detection; password change revokes existing access tokens immediately (security stamp); bootstrap admin gated until password change; forgot-password does not reveal account existence; `ImageProcessorTests` (EXIF/GPS stripped, orientation applied, downscaling, content sniffing beats a spoofed extension, BMP refused, dimension bomb refused before decoding, byte limit enforced even when `Content-Length` lies); `Invalid_uploads_are_rejected`; ProblemDetails with no stack traces; Swagger returns 404 in production (checked on the Production-mode start-up above). |
 | **Concurrency** | `Concurrent_assignment_requests_have_exactly_one_winner` (two parallel assigns with the same `rowVersion`: one 204, one 409); a stale `rowVersion` returns `concurrency_conflict`; duplicate verify and duplicate reopen request are rejected (unit tests and the smoke 409 check); the filtered unique index allows one pending reopen request per complaint. |
-| **Performance and reliability** | Image processing bounded by byte, pixel and dimension limits before decode; queue and map endpoints paged or capped; container health checks; the API retries database migration at start-up until SQL is ready; memory footprint of the whole Compose stack about 1.1 GB after both smoke runs (SQL ~835 MB, API ~180 MB, Portal ~90 MB, nginx ~7 MB). |
+| **Performance and reliability** | Image processing bounded by byte, pixel and dimension limits before decode; queue and map endpoints paged or capped; container health checks; the API retries database migration at start-up until SQL is ready. A memory footprint of about 1.1 GB for the whole stack (SQL ~835 MB, API ~180 MB, Portal ~90 MB, nginx ~7 MB) was measured on an earlier version of the Compose stack; it has not been re-measured with the current layout. |
 | **Manual review** | Browser walkthrough screenshots per role. *Human peer review and a formal accessibility audit are still pending (EXT-03).* |
 
 ## Accessibility measures implemented (review pending)
@@ -59,7 +60,7 @@ scripts/dotnet.sh test --project tests/InfraPulse.UnitTests
 INFRAPULSE_DOCKER_NETWORK=infrapulse_dev INFRAPULSE_TEST_SQL="Server=infrapulse-sql,1433;User Id=sa;Password=…;TrustServerCertificate=True" \
   scripts/dotnet.sh test --project tests/InfraPulse.IntegrationTests
 scripts/node.sh npx ng test --watch=false
-docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait   # test stack, HTTP on :8080
+docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait web   # test stack, HTTP on :8080
 ADMIN_EMAIL=… ADMIN_BOOTSTRAP_PASSWORD=… python scripts/smoke_test.py http://localhost:8080
 ADMIN_EMAIL=… ADMIN_BOOTSTRAP_PASSWORD=… python scripts/portal_smoke_test.py http://localhost:8080/portal
 ```

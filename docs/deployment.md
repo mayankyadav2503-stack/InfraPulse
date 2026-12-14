@@ -74,8 +74,8 @@ curl -fsS https://$DOMAIN/health                    # {"status":"Healthy"}
    one-time password that the person must change at first sign-in.
 4. Citizens register themselves from the sign-in page.
 
-After the first start, `ADMIN_BOOTSTRAP_PASSWORD` is no longer used. You can clear it from `.env`, but the variable
-must stay present for Compose to start.
+After the first start, `ADMIN_BOOTSTRAP_PASSWORD` is no longer used, but it must keep a non-empty value: Compose
+refuses to start when a required variable is missing or empty. You can replace it with any other strong value.
 
 ## 5. Operations
 
@@ -117,7 +117,7 @@ Run the acceptance scripts against a staging copy, never against a live site wit
 accounts and complaints.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait   # HTTP on 127.0.0.1:8080
+docker compose -f docker-compose.yml -f docker-compose.http.yml up -d --build --wait web   # HTTP on 127.0.0.1:8080, no Caddy
 ADMIN_EMAIL=... ADMIN_BOOTSTRAP_PASSWORD=... python3 scripts/smoke_test.py http://localhost:8080
 ADMIN_EMAIL=... ADMIN_BOOTSTRAP_PASSWORD=... python3 scripts/portal_smoke_test.py http://localhost:8080/portal
 ```
