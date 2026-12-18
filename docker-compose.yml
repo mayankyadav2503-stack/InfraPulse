@@ -1,4 +1,4 @@
-# InfraPulse local stack (capstone demo — synthetic data only, not a production deployment).
+# InfraPulse local stack (capstone demo, not a production deployment).
 #   cp .env.example .env   # then set the secrets
 #   docker compose up -d --build
 # One address: http://localhost:8080 (web app, /api, and the Operations Portal at /portal)

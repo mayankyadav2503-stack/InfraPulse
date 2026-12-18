@@ -110,7 +110,7 @@ that must change their password are refused.
 - **Officers:** queue (with a *My tickets* filter), citizen contact (Call link and call log for the handling officer), detail and actions (verify, reject, priority, assign, review, reopen), photos, reopen-request decisions, and printable *Overdue* and *Summary* reports.
 - **Field workers:** *My assignments*: accept or decline, start work, work log, before/after evidence upload (re-encoded, metadata stripped) and submit for review. They see only their own assignments and never the citizen's identity.
 - **Everyone:** *My profile* (`/Profile`).
-- **Administrators:** users (list, create staff accounts with a generated one-time password, account monitoring and security actions), de-identified ticket dashboard with routing to a handling officer (their home page), audit viewer, a de-identified summary, and the synthetic fixture-pack import. The import is behind a feature flag and only accepts packs marked `synthetic: true` with `.example` or `.test` emails.
+- **Administrators:** users (list, create staff accounts with a generated one-time password, account monitoring and security actions), de-identified ticket dashboard with routing to a handling officer (their home page), audit viewer, a de-identified summary, and the fixture-pack import. The import is behind a feature flag and only accepts packs that pass validation (`.example` or `.test` emails, service-area locations).
 
 ## Configuration
 
@@ -120,7 +120,7 @@ that must change their password are refused.
 | `Jwt:SigningKey` / `Issuer` / `Audience` / `AccessTokenMinutes` / `RefreshTokenDays` | Token settings |
 | `Auth:SecureCookies` | `Secure` flag on cookies (true behind HTTPS) |
 | `Bootstrap:AdminEmail` / `AdminPassword` | First administrator |
-| `Seed:DemoData` / `DemoPassword` / `FixturePath` | Synthetic demo pack |
+| `Seed:DemoData` / `DemoPassword` / `FixturePath` | Demo data pack |
 | `Fixtures:ImportEnabled` | Admin fixture import |
 | `Storage:RootPath` | Photo and data-protection key storage (shared by API and Portal) |
 | `Uploads:*` | Size, pixel, dimension and output limits |

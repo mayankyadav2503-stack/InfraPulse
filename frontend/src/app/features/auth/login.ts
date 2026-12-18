@@ -41,7 +41,7 @@ import { Alert } from '../../shared/ui';
           </div>
         </div>
         <details class="mt-3 small text-body-secondary">
-          <summary>Demo accounts (synthetic data)</summary>
+          <summary>Demo accounts</summary>
           <p class="mb-1 mt-2">Password for all demo accounts: <code>Demo-Pass-2026</code></p>
           <ul class="mb-0">
             <li>Citizen: <code>citizen1&#64;infrapulse.example</code></li>

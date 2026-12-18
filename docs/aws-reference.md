@@ -1,6 +1,6 @@
 # AWS reference architecture and deployment guide
 
-> **Documentation only.** InfraPulse v1 is a synthetic-data capstone. Per the project plan, it is **not** deployed as a
+> **Documentation only.** InfraPulse v1 is a capstone project. Per the project plan, it is **not** deployed as a
 > public or real municipal production service. This document describes how the containerised system *would* map onto
 > AWS, so the design can be reviewed and assessed. Nothing here has been provisioned.
 
@@ -72,7 +72,7 @@ service cut costs a lot. Delete the stack after the demonstration.
 ## Checklist before any real deployment (out of scope for v1)
 
 - [ ] Formal approval. v1 must not be used as a real municipal service.
-- [ ] Replace synthetic data. Disable `Seed:DemoData` and fixture import.
+- [ ] Replace the demo data. Disable `Seed:DemoData` and fixture import.
 - [ ] Real email delivery for password reset (currently a logging stub).
 - [ ] Penetration test, DPIA/privacy review, accessibility audit (WCAG 2.2 AA).
 - [ ] Backup/restore drill and RPO/RTO agreement.

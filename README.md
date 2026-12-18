@@ -1,11 +1,13 @@
 # InfraPulse
 
-Municipal complaint and issue management capstone. Citizens report civic issues with photos, municipal officers
-verify, prioritise and assign them, field workers do the work and upload evidence, and officers review completion.
-A separate MVC/Razor **Operations Portal** serves officers and administrators.
+InfraPulse helps a city deal with everyday civic problems such as potholes, broken streetlights, leaking pipes and
+overflowing bins. Citizens report a problem with a photo. A municipal officer checks it, decides how urgent it is and
+sends a field worker to fix it. The worker uploads before-and-after photos, and the officer reviews the work before
+the complaint is closed.
 
-> **Synthetic data only.** This is a capstone/demo. Every account, complaint, ward and photo is fabricated. Do not
-> deploy v1 as a public or real municipal service (see [docs/aws-reference.md](docs/aws-reference.md)).
+Municipal staff also have their own **Operations Portal**, a separate server-rendered web app built for desk work.
+
+## What it's built with
 
 | Layer | Technology |
 |---|---|
@@ -18,180 +20,208 @@ A separate MVC/Razor **Operations Portal** serves officers and administrators.
 | Tests | xUnit v3 (unit + SQL Server integration), Jasmine/Karma, Python API & portal acceptance scripts |
 | Delivery | Docker, Docker Compose, GitHub Actions; AWS as reference documentation only |
 
-## Roles
+## Who uses it
 
-| Role | Can do | Cannot do |
+There are four kinds of user, and each one sees only what they need.
+
+| Role | What they can do | What they can't do |
 |---|---|---|
-| Citizen | Register, report issues with photos, track own complaints, request reopening (≤14 days after resolution, max 2) | See other citizens' complaints or any worker identity |
-| Officer | Department queue, "My tickets" (tickets routed to them), call the citizen and log the call, verify/reject, priority, transfer department, assign/reassign, review work, reopen, decide reopen requests, department map and analytics, Operations Portal | Act outside their department (other complaints return 404) |
-| Field worker | Accept/decline assignments, start work, before/after photos, work log, submit for review (in the app and in the Portal's field-work section) | See citizen identity or unassigned complaints |
-| Administrator | Creates officer, field-worker and administrator accounts; monitors every account (status, sign-ins, sessions, workload counts, account activity; sign out everywhere, unlock, reset password); ticket dashboard (de-identified references only) and routing tickets to a handling officer, accounts and roles, master data, resolution policies, audit trail, de-identified analytics, fixture import | Any operational complaint access: no titles, descriptions, citizen details, photos or locations (BR-37) |
+| Citizen | Sign up, report problems with photos, follow their own complaints, and ask for a complaint to be reopened (up to twice, within 14 days of it being resolved) | See anyone else's complaints, or which worker was sent |
+| Officer | Work through their department's queue and their own "My tickets" list, phone the citizen and log the call, verify or reject complaints, set priority, transfer to another department, assign and reassign workers, review finished work, reopen complaints, decide on reopen requests, and see their department's map and analytics. They also use the Operations Portal. | Touch anything outside their department (those complaints simply return 404) |
+| Field worker | Accept or decline jobs, start work, upload before/after photos, keep a work log and submit the job for review, in either the app or the Portal | See who the citizen is, or any complaint they haven't been assigned |
+| Administrator | Create officer, field-worker and administrator accounts; keep an eye on every account (status, sign-ins, sessions, workload, recent activity) and sign people out everywhere, unlock accounts or reset passwords; route tickets to a handling officer from a de-identified ticket dashboard; manage roles, master data, resolution policies, the audit trail, de-identified analytics and data imports | Read any complaint: no titles, descriptions, citizen details, photos or locations (business rule BR-37) |
 
-## Quick start (Docker only, nothing installed on the host)
+## Getting started
 
-Requirements: Docker Desktop with about 3 GB of free memory. The stack is tuned for an 8 GB laptop.
+All you need is Docker Desktop with about 3 GB of free memory. Nothing else has to be installed on your machine, and
+the whole stack runs comfortably on an 8 GB laptop.
 
 ```bash
 cp .env.example .env          # then edit: set SQL_SA_PASSWORD, JWT_SIGNING_KEY (32+ chars), ADMIN_BOOTSTRAP_PASSWORD
 docker compose up -d --build --wait
 ```
 
-| URL | What |
+Once it's up, open:
+
+| URL | What you'll find |
 |---|---|
-| http://localhost:8080 | Angular SPA (nginx, proxies `/api` to the API) |
-| http://localhost:8080/portal | Operations Portal for municipal staff (officers, field workers, administrators), same address, opened from the app menu without signing in again |
+| http://localhost:8080 | The main app (nginx serves the Angular app and forwards `/api` to the API) |
+| http://localhost:8080/portal | The Operations Portal for officers, field workers and administrators. Staff can jump straight to it from the app menu without signing in again. |
 
-The first run applies EF Core migrations, creates the four roles and default resolution policies, bootstraps the
-administrator, and loads the synthetic demo pack ([fixtures/demo-pack.json](fixtures/demo-pack.json)).
+On the first run the system sets itself up: it applies the database migrations, creates the four roles and the
+default resolution policies, creates the administrator account and loads a demo data pack
+([fixtures/demo-pack.json](fixtures/demo-pack.json)) so there's something to look at straight away.
 
-**Demo accounts** (password = `DEMO_PASSWORD` from `.env`, default `Demo-Pass-2026`):
+**Demo accounts.** The password for all of these is `DEMO_PASSWORD` from `.env` (`Demo-Pass-2026` by default).
 
 | Role | Email |
 |---|---|
 | Citizen | `citizen1@infrapulse.example` … `citizen3@…` |
 | Officer | `officer.roads@`, `officer.water@`, `officer.sanit@`, `officer.light@infrapulse.example` |
 | Field worker | `worker.roads1@`, `worker.roads2@`, `worker.water1@`, `worker.sanit1@`, `worker.light1@infrapulse.example` |
-| Administrator | `ADMIN_EMAIL` with `ADMIN_BOOTSTRAP_PASSWORD`; you must change it at first sign-in |
+| Administrator | `ADMIN_EMAIL` with `ADMIN_BOOTSTRAP_PASSWORD`. You'll be asked to change it the first time you sign in. |
 
-Stop the stack with `docker compose stop` (keeps data), or `docker compose down -v` to delete the data as well.
+To stop everything, run `docker compose stop` (your data is kept). To wipe the data as well, run
+`docker compose down -v`.
 
-## Project status
+## Where things stand
 
-| Part | Status | Verified by |
+| Part | Status | How we know it works |
 |---|---|---|
-| Backend: Web API (.NET 10) | Complete | 61 unit tests, 26 integration tests, 94 API checks |
-| Backend: Operations Portal (MVC/Razor) | Complete | 53 portal checks (single sign-on, field work, profiles, account management) |
-| Database (SQL Server + EF Core) | Complete | Migrations apply on start-up; integration tests run against real SQL Server |
-| Frontend (Angular 22) | Complete | 38 Jasmine/Karma tests; browser walkthrough of every page for all 4 roles |
-| Docker / Docker Compose | Complete | All 4 containers healthy; smoke tests pass from clean volumes |
-| CI (GitHub Actions) | Written, not yet run | Needs a GitHub repository |
-| Documentation | Complete | `docs/`, `TRACEABILITY.md` |
-| Sign-off, peer review, HCL concept matrix | Pending | Need people or documents from outside the codebase |
+| Backend: Web API (.NET 10) | Done | 61 unit tests, 26 integration tests, 94 API checks |
+| Backend: Operations Portal (MVC/Razor) | Done | 53 portal checks covering single sign-on, field work, profiles and account management |
+| Database (SQL Server + EF Core) | Done | Migrations run on start-up, and integration tests run against a real SQL Server |
+| Frontend (Angular 22) | Done | 38 Jasmine/Karma tests, plus a click-through of every page as each of the 4 roles |
+| Docker / Docker Compose | Done | All 4 containers report healthy, and smoke tests pass on fresh volumes |
+| CI (GitHub Actions) | Written, not run yet | Waiting on a GitHub repository |
+| Documentation | Done | `docs/` and `TRACEABILITY.md` |
+| Sign-off, peer review, HCL concept matrix | Still to do | These need people or documents from outside the codebase |
 
 ## Backend
 
-Clean layered design in `backend/`:
+The backend in `backend/` is split into layers, each with one job:
 
-| Project | What it contains |
+| Project | What's in it |
 |---|---|
-| **InfraPulse.Domain** | Entities (`Complaint`, `Assignment`, `ComplaintPhoto`, `ComplaintHistory`, `ReopenRequest`, `WorkLog`, `ApplicationUser`, `Department`, `Ward`, `Category`, `ResolutionPolicy`, `AuditEvent`) and the complaint **state machine**. All lifecycle rules live here. |
-| **InfraPulse.Application** | Use-case services: `AuthService`, `ComplaintService` (citizen), `PhotoService`, `OfficerService`, `WorkerService`, `InsightsService` (map/analytics), `AdminService`, `LookupService`. Also DTOs, validation, the audit log and the synthetic fixture importer. |
-| **InfraPulse.Infrastructure** | EF Core `AppDbContext` and migrations, ASP.NET Core Identity, JWT token service, SkiaSharp image processing, local file storage, database initialiser (migrate + seed). |
-| **InfraPulse.Api** | REST API: JWT authentication, rate limiting on auth endpoints, ProblemDetails errors, security headers, Serilog, `/health`, Swagger (Development only). |
-| **InfraPulse.Portal** | MVC/Razor Operations Portal for officers and administrators: complaint queue and actions, printable overdue/summary reports, audit viewer, fixture import. |
+| **InfraPulse.Domain** | The entities (`Complaint`, `Assignment`, `ComplaintPhoto`, `ComplaintHistory`, `ReopenRequest`, `WorkLog`, `ApplicationUser`, `Department`, `Ward`, `Category`, `ResolutionPolicy`, `AuditEvent`) and the complaint **state machine**. Every rule about how a complaint moves through its life lives here. |
+| **InfraPulse.Application** | The use-case services: `AuthService`, `ComplaintService` (citizens), `PhotoService`, `OfficerService`, `WorkerService`, `InsightsService` (map and analytics), `AdminService` and `LookupService`, along with DTOs, validation, the audit log and the data importer. |
+| **InfraPulse.Infrastructure** | The EF Core `AppDbContext` and migrations, ASP.NET Core Identity, JWT tokens, SkiaSharp image processing, local file storage, and the start-up routine that migrates and seeds the database. |
+| **InfraPulse.Api** | The REST API: JWT authentication, rate limiting on sign-in endpoints, ProblemDetails errors, security headers, Serilog, `/health`, and Swagger (in Development only). |
+| **InfraPulse.Portal** | The MVC/Razor Operations Portal: complaint queue and actions, printable overdue and summary reports, the audit viewer and data import. |
 
 **Main API endpoints**
 
 | Area | Endpoints |
 |---|---|
-| Profile | `GET/PUT /api/profile` (own account, every role) |
+| Profile | `GET/PUT /api/profile` (your own account, any role) |
 | Auth | `POST /api/auth/register`, `login`, `refresh`, `logout`, `change-password`, `portal-ticket`, `forgot-password`, `reset-password`; `GET /api/auth/me` |
 | Citizen | `GET/POST /api/complaints`, `GET /api/complaints/{id}`, `POST /api/complaints/{id}/photos`, `POST /api/complaints/{id}/reopen-requests` |
 | Officer | `/api/officer/dashboard`, `/complaints` (filter, search, `mine`, paging), `calls`, `verify`, `reject`, `priority`, `department`, `assign`, `review`, `reopen`, `reopen-requests` |
 | Field worker | `/api/worker/assignments`, `accept`, `decline`, `start`, `logs`, `photos`, `submit` |
-| Map / analytics | `GET /api/map/complaints`, `GET /api/analytics/summary` (results depend on role) |
+| Map / analytics | `GET /api/map/complaints`, `GET /api/analytics/summary` (what you get back depends on your role) |
 | Admin | `/api/admin/users/{id}` (account monitoring), `users/{id}/sign-out-everywhere`, `users/{id}/unlock`, `/api/admin/tickets/dashboard`, `/api/admin/tickets`, `tickets/{id}/handling-officer`, `/api/admin/users`, `departments`, `wards`, `categories`, `resolution-policies`, `audit`, `fixtures/import` |
 
-**Lucknow service area.** Maps centre on Lucknow (26.8467, 80.9462). Complaints must fall inside the service area
-(lat 26.70–27.05, lng 80.75–81.15), and the demo pack uses ten Lucknow localities as wards: Hazratganj, Aminabad,
-Gomti Nagar, Charbagh, Aliganj, Indira Nagar, Alambagh, Chowk, Mahanagar and Jankipuram. All complaints,
-people and phone numbers in the pack are fictitious (phones use the unallocated `+91 5xxxx xxxxx` range).
+### How it works in practice
 
-**One app for everyone.** There is a single address, http://localhost:8080. nginx serves the Angular app, the API
-(`/api`) and the MVC Operations Portal (`/portal`). Nobody chooses a role at sign-in: each account has exactly one role
-(citizens register themselves; staff accounts and roles are set by an administrator), and after sign-in the app opens
-that role's home page. Officers, field workers and administrators also get an **Operations Portal** menu item, which signs them in to
-the Portal automatically:
-1. The app asks the API for a single-use ticket (`POST /api/auth/portal-ticket`, staff only (never citizens), valid 60 seconds).
-2. The browser posts the ticket to `/portal/Account/Sso` in a form, so it never appears in a URL or a log.
-3. The Portal redeems it exactly once, re-checks that the account is active and has the right role, and starts its own session.
-Opening any Portal link while signed out goes to the app's sign-in page and then straight back to that Portal page.
-Signing out of the app also ends the Portal session. The Portal's own sign-in page (`/portal/Account/Login`) remains as a fallback.
+**It's set in Lucknow.** Maps open centred on Lucknow (26.8467, 80.9462), and a complaint has to fall inside the
+service area (latitude 26.70–27.05, longitude 80.75–81.15). The demo data uses ten Lucknow localities as wards:
+Hazratganj, Aminabad, Gomti Nagar, Charbagh, Aliganj, Indira Nagar, Alambagh, Chowk, Mahanagar and Jankipuram.
 
-**My profile (every role).** The **My profile** button in the header (website) and the name link in the Portal show the
-account (email, role, department, member since, previous sign-in) and let users edit their name and phone number.
-Email, role and department stay under administrator control. A citizen's phone is the number officers call.
+**One address for everyone.** Everything lives at http://localhost:8080. nginx serves the Angular app, the API
+(`/api`) and the Operations Portal (`/portal`). You never pick a role when you sign in: every account has exactly one
+role, and the app takes you to the right home page. Citizens sign themselves up; staff accounts are created by an
+administrator.
 
-**Account management and monitoring (administrators).** Citizens register themselves. Administrators create officer,
-field-worker and administrator accounts (Users page in the website and the Portal), each with a one-time temporary
-password the user must change at first sign-in. Opening any account shows its status and lockout, last sign-in, active
-sessions, failed sign-ins, de-identified workload counts for its role (for example, open tickets handled or active
-assignments), and recent account activity as event types and times only (BR-37). Actions: sign out everywhere, unlock,
-reset password, edit, deactivate and change role.
+Officers, field workers and administrators also see an **Operations Portal** item in the menu, which signs them in to
+the Portal without asking for their password again. Behind the scenes:
 
-**Choosing a region zooms the map.** On *Report an issue* and on the *Map* page, choosing a ward flies the map to that
-Lucknow locality and outlines it. On the Map page the view also fits that ward's complaints.
+1. The app asks the API for a one-time ticket (`POST /api/auth/portal-ticket`). Only staff can get one, never
+   citizens, and it expires after 60 seconds.
+2. The browser sends the ticket to `/portal/Account/Sso` in a form post, so it never shows up in a URL or a log.
+3. The Portal accepts the ticket once, double-checks that the account is still active and has the right role, and
+   starts its own session.
 
-**Ticket routing and citizen calls**
-1. The administrator opens the **ticket dashboard** (SPA `/admin/tickets`, Portal `/Admin/Tickets`). It shows counts by
-   status and department, officer workload, and a ticket list with only the number, category, ward, department,
-   status, priority, dates, handling officer and call count (BR-37).
-2. The administrator routes a ticket to a **handling officer**, who must be an active officer of the ticket's department.
-3. The officer sees it under **My tickets**, opens it, presses **Call** (a `tel:` link to the citizen's phone) and
-   **logs the call** with an outcome (Answered, No answer, Busy, Wrong number, Callback requested) and internal notes.
-4. The citizen sees "Calls from the municipality" with the date and outcome only. Notes and officer names are never shown
-   to the citizen, and the audit trail records the outcome but not the notes.
-5. Only the handling officer sees the phone number and can log calls. If a ticket is not routed, any officer of the
-   department can. Transferring the department, deactivating the officer or moving them to another department releases the ticket.
+If you open a Portal link while signed out, you're sent to the app's sign-in page and then straight back to the page
+you wanted. Signing out of the app signs you out of the Portal too. The Portal still has its own sign-in page
+(`/portal/Account/Login`) as a fallback.
 
-**Complaint lifecycle:** `Submitted → Verified → Assigned → InProgress → PendingReview → Resolved → (Reopened)`.
-A complaint can also be `Rejected`. A worker can decline an assignment, and the officer can return work for rework.
+**Everyone has a profile.** The **My profile** button in the app header, or your name in the Portal, shows your
+account details (email, role, department, when you joined and when you last signed in). You can change your name and
+phone number there; your email, role and department are managed by an administrator. For citizens, this phone number
+is the one officers will call.
 
-**Security highlights**
-- Access tokens are short-lived (15 min) and kept in memory only. Refresh cookies are HttpOnly, rotate on every use, and reusing an old one is detected.
-- A password change, role change or deactivation logs the user out immediately.
-- Accounts lock for 15 minutes after 5 failed sign-ins.
-- Every request checks both the role and the specific record (object-level access).
-- Uploaded photos are re-encoded, which strips location metadata.
-- Administrators cannot open any complaint (BR-37).
+**Administrators look after accounts.** They create officer, field-worker and administrator accounts from the Users
+page (in the app or the Portal). Each new account gets a temporary password that has to be changed at first sign-in.
+Opening an account shows whether it's active or locked, when it last signed in, its active sessions and failed
+sign-ins, how much work it's carrying (for example, open tickets for an officer or active jobs for a worker), and its
+recent activity. Activity shows only the type of event and when it happened, never complaint details. From there an
+administrator can sign the user out everywhere, unlock the account, reset the password, edit details, deactivate it
+or change its role.
+
+**Picking a ward moves the map.** On *Report an issue* and on the *Map* page, choosing a ward flies the map to that
+part of Lucknow and outlines it. On the Map page it also zooms to fit that ward's complaints.
+
+**Routing tickets and calling citizens.**
+
+1. The administrator opens the **ticket dashboard** (`/admin/tickets` in the app, `/Admin/Tickets` in the Portal). It
+   shows counts by status and department, each officer's workload, and a list of tickets showing only the number,
+   category, ward, department, status, priority, dates, handling officer and number of calls. Nothing that could
+   identify the citizen is shown.
+2. The administrator routes a ticket to a **handling officer**, who has to be an active officer in that ticket's
+   department.
+3. The officer finds it under **My tickets**, opens it, taps **Call** (a `tel:` link to the citizen's phone) and then
+   **logs the call** with an outcome (Answered, No answer, Busy, Wrong number or Callback requested) and any private
+   notes.
+4. The citizen sees a "Calls from the municipality" section with just the date and outcome of each call. They never
+   see the notes or the officer's name, and the audit trail records the outcome but not the notes either.
+5. Only the handling officer can see the phone number and log calls. If nobody has been assigned the ticket, any
+   officer in the department can. The ticket is released if it moves to another department, or if the officer is
+   deactivated or moved elsewhere.
+
+**The life of a complaint:** `Submitted → Verified → Assigned → InProgress → PendingReview → Resolved → (Reopened)`.
+A complaint can also be `Rejected`. Workers can turn down a job, and officers can send finished work back if it
+isn't good enough.
+
+**Keeping things secure**
+
+- Access tokens last 15 minutes and are only ever held in memory. Refresh cookies are HttpOnly, change on every use,
+  and reusing an old one is caught.
+- Changing your password, changing your role or being deactivated signs you out straight away.
+- Five failed sign-ins in a row lock the account for 15 minutes.
+- Every request checks not just your role but whether you're allowed to see that particular record.
+- Uploaded photos are re-encoded, which strips out any location data hidden in them.
+- Administrators can't open complaints at all (BR-37).
 
 ## Database
 
-**SQL Server 2022**, accessed through **Entity Framework Core 10** (code-first migrations in
-`backend/src/InfraPulse.Infrastructure/Persistence/Migrations`).
+The data lives in **SQL Server 2022** and is accessed through **Entity Framework Core 10**. Migrations are code-first
+and live in `backend/src/InfraPulse.Infrastructure/Persistence/Migrations`.
 
-| Table | Purpose |
+| Table | What it holds |
 |---|---|
-| `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles` | Identity accounts (plus FullName, DepartmentId, IsActive, MustChangePassword) and the 4 roles |
-| `RefreshTokens` | Hashed refresh tokens with rotation families |
-| `Departments`, `Wards`, `Categories` | Master data (category → department routing; ward centroids for the map) |
-| `ResolutionPolicies` | Target resolution hours per priority (Critical 24, High 72, Medium 168, Low 336) |
-| `Complaints` | Core record: number, citizen, category, ward, department, location, status, priority, due/resolved dates, `RowVersion` |
-| `Assignments`, `WorkLogs` | Field-worker assignments and progress notes |
-| `ComplaintPhotos` | Report/Before/After photo metadata (files live in the storage volume) |
+| `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles` | User accounts (with FullName, DepartmentId, IsActive and MustChangePassword added) and the 4 roles |
+| `RefreshTokens` | Hashed refresh tokens, grouped into rotation families |
+| `Departments`, `Wards`, `Categories` | Master data: which department handles which category, and each ward's centre point for the map |
+| `ResolutionPolicies` | How many hours each priority has to be resolved in (Critical 24, High 72, Medium 168, Low 336) |
+| `Complaints` | The main record: number, citizen, category, ward, department, location, status, priority, due and resolved dates, `RowVersion` |
+| `Assignments`, `WorkLogs` | Jobs given to field workers and their progress notes |
+| `ComplaintPhotos` | Details of report, before and after photos (the image files themselves sit in the storage volume) |
 | `ComplaintHistory` | Every status change, in order |
-| `ReopenRequests` | Citizen reopen requests and officer decisions |
-| `PortalTickets` | Hashed single-use sign-on tickets for the Operations Portal (60-second lifetime) |
-| `CitizenCalls` | Calls a handling officer made to the citizen: outcome, internal notes, time (`Complaints.HandlingOfficerId` holds the routing) |
-| `AuditEvents` | Security and workflow audit trail (identifiers only) |
+| `ReopenRequests` | Citizens' requests to reopen a complaint and the officer's decision |
+| `PortalTickets` | Hashed one-time sign-in tickets for the Operations Portal (valid for 60 seconds) |
+| `CitizenCalls` | Calls the handling officer made to the citizen: outcome, private notes and time (`Complaints.HandlingOfficerId` records who the ticket is routed to) |
+| `AuditEvents` | A trail of security and workflow events, stored as identifiers only |
 
-Notable features:
-- A SQL `SEQUENCE` generates complaint numbers (`IP-2026-000123`).
-- `rowversion` provides optimistic concurrency: if two officers act at once, one wins and the other gets a conflict message.
-- A filtered unique index allows only one pending reopen request per complaint.
-- On start-up the API applies migrations automatically, creates roles and policies, creates the first admin, and loads the synthetic demo data.
+A few details worth knowing:
+
+- Complaint numbers (like `IP-2026-000123`) come from a SQL `SEQUENCE`.
+- `rowversion` handles the case where two officers act on the same complaint at once: the first one wins and the
+  second gets a clear conflict message.
+- A filtered unique index makes sure a complaint can only have one pending reopen request at a time.
+- On start-up the API applies migrations, creates the roles and policies, creates the first administrator and loads
+  the demo data.
 
 ## Frontend
 
-**Angular 22** SPA in `frontend/` (standalone components, signals, zoneless), styled with **Bootstrap 5**, with **Leaflet**
-maps and **Chart.js** charts.
+The **Angular 22** app in `frontend/` uses standalone components, signals and zoneless change detection. It's styled
+with **Bootstrap 5**, uses **Leaflet** for maps and **Chart.js** for charts.
 
 | Area | Pages |
 |---|---|
 | Auth | Sign in, register, forgot/reset password, change password |
-| Citizen | My complaints, report an issue (map location picker + photo upload), complaint detail (timeline, photos, reopen request) |
-| Officer | Dashboard (stats + filterable queue), complaint detail (verify, reject, priority, transfer, assign, review, reopen), reopen requests |
+| Citizen | My complaints, report an issue (pick the spot on a map and upload photos), complaint detail (timeline, photos, reopen request) |
+| Officer | Dashboard (stats and a filterable queue), complaint detail (verify, reject, priority, transfer, assign, review, reopen), reopen requests |
 | Field worker | My assignments, assignment detail (accept/decline, start, before/after photos, work log, submit) |
-| Shared | Map (role-based markers), analytics (5 charts) |
+| Shared | Map (markers depend on your role), analytics (5 charts) |
 | Administrator | Users, master data, resolution policies, audit trail |
 
-`core/` holds the auth service, HTTP interceptor (auto token refresh), route guards and API clients. `shared/` holds
-the badges, timeline, map, chart and secure-image components.
+`core/` contains the auth service, the HTTP interceptor that refreshes tokens automatically, route guards and the API
+clients. `shared/` contains reusable pieces: badges, the timeline, the map, charts and the secure image component.
 
-## Development workflow
+## Working on the code
 
-The .NET SDK and Node run in containers through two helper scripts. Build output and `node_modules` live in Docker
-volumes rather than the source tree.
+You don't need the .NET SDK or Node installed locally. Two helper scripts run them inside containers, and build
+output and `node_modules` are kept in Docker volumes instead of cluttering the source tree.
 
 ```bash
 # SQL Server for development (port 1433)
@@ -219,28 +249,28 @@ python scripts/smoke_test.py http://localhost:8080          # 94 API checks
 python scripts/portal_smoke_test.py http://localhost:8080/portal   # 53 portal checks (first run on fresh volumes)
 ```
 
-Set `ADMIN_BOOTSTRAP_PASSWORD` (and `DEMO_PASSWORD`) for the smoke scripts if they differ from the development
-defaults. Note that `smoke_test.py` rotates the administrator password to `Admin-Secure-2026`.
+If your `ADMIN_BOOTSTRAP_PASSWORD` or `DEMO_PASSWORD` differ from the development defaults, set them before running
+the smoke scripts. Heads up: `smoke_test.py` changes the administrator password to `Admin-Secure-2026`.
 
 ## Repository layout
 
 ```
 backend/
   src/InfraPulse.Domain          entities, complaint state machine, domain rules
-  src/InfraPulse.Application     use-case services, DTOs, validation, fixture importer, IAppDbContext port
+  src/InfraPulse.Application     use-case services, DTOs, validation, data importer, IAppDbContext port
   src/InfraPulse.Infrastructure  EF Core + migrations, Identity, JWT, SkiaSharp, file storage, seeding
   src/InfraPulse.Api             REST API host (JWT, rate limiting, ProblemDetails, Serilog)
   src/InfraPulse.Portal          MVC/Razor Operations Portal host
   tests/                         xUnit v3 unit and SQL Server integration tests
 frontend/                        Angular 22 SPA (core/, shared/, features/<role>/)
-fixtures/demo-pack.json          synthetic demo data pack
+fixtures/demo-pack.json          demo data pack
 deploy/                          Dockerfiles and nginx config
 docs/                            architecture, testing evidence, AWS reference, microservices comparison
 scripts/                         dockerised dotnet/node wrappers, acceptance scripts
 TRACEABILITY.md                  milestone, requirement and HCL evidence mapping
 ```
 
-## Documentation
+## Further reading
 
 - [Architecture](docs/architecture.md): layers, lifecycle, security model, data model
 - [Testing and evidence](docs/testing.md)
